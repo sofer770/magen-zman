@@ -622,6 +622,10 @@ views.timer = () => {
       </div>
       <div class="card">
         ${cardHead('sliders', 'הגדרות טיימר')}
+        <p class="small" style="margin:0 0 8px"><b>כמה זמן לחסום?</b></p>
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:14px">
+          ${[15, 25, 30, 45, 60, 90, 120, 180].map(m => `<button class="btn btn-sm ${st.work === m ? 'btn-accent' : ''}" data-act="workPreset" data-m="${m}">${m < 60 ? m + ' דק׳' : m / 60 + ' ש׳'}</button>`).join('')}
+        </div>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:0 12px">
           <label class="field">פוקוס (דקות)<input type="number" min="1" max="180" value="${st.work}" data-chg="tset" data-k="work"></label>
           <label class="field">הפסקה קצרה<input type="number" min="1" max="60" value="${st.short}" data-chg="tset" data-k="short"></label>
@@ -899,6 +903,12 @@ const ACT = {
   install: doInstall,
   askNotify,
   quickFocus: () => { go('timer'); if (!S.focus.running) startTimer(); },
+  workPreset: el => {
+    if (S.focus.running) return toast('אפשר לשנות את הזמן רק כשהטיימר לא פועל');
+    S.settings.work = +el.dataset.m;
+    if (S.focus.phase === 'work') S.focus.remaining = phaseLen('work');
+    save(); render();
+  },
   tStart: () => { Sound.ensure(); startTimer(); },
   tPause: pauseTimer, tStop: stopTimer, tSkip: skipPhase,
   focusMode: () => {
