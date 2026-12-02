@@ -48,7 +48,24 @@
     <section id="view-alarm" class="view"></section>
     <section id="view-stats" class="view"></section>
     <section id="view-settings" class="view"></section>
+    <footer class="credit">
+      <div>נוצר ע"י יאיר גלעדי</div>
+      <div>"המרכז לבריאות טבעית" &copy;</div>
+      <div><a href="#" id="creditPhone">054-2135831</a> - <a href="https://el-habriut.co.il" target="_blank" rel="noopener">https://el-habriut.co.il</a></div>
+    </footer>
   </main>
+
+  <dialog id="contactDlg" class="contact-dlg">
+    <h3>יצירת קשר עם יאיר גלעדי</h3>
+    <a class="contact-btn call" href="tel:+972542135831">📞 התקשרות בטלפון</a>
+    <a class="contact-btn wa" href="https://wa.me/972542135831" target="_blank" rel="noopener">💬 הודעה בוואטסאפ</a>
+    <button class="contact-close" id="contactClose">סגירה</button>
+  </dialog>
+  <script>
+    document.getElementById('creditPhone').onclick = e => { e.preventDefault(); document.getElementById('contactDlg').showModal(); };
+    document.getElementById('contactClose').onclick = () => document.getElementById('contactDlg').close();
+    document.getElementById('contactDlg').onclick = e => { if (e.target.id === 'contactDlg') e.target.close(); };
+  </script>
 
   <div id="modal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true">
