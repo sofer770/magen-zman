@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f3470">
+  <meta name="description" content="מגן זמן – טיימר פוקוס, חסימת אתרים ומעקב זמן מסך">
+  <meta name="magen-zman" content="1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="מגן זמן">
+  <title>מגן זמן</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" class="brand-logo">
+      <div>
+        <div class="brand-name">מגן זמן</div>
+        <div class="brand-sub">פוקוס · חסימה · זמן מסך</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-view="home" data-icon="home" class="active">ראשי</button>
+      <button data-view="timer" data-icon="hourglass">טיימר פוקוס</button>
+      <button data-view="rules" data-icon="shield">חסימות</button>
+      <button data-view="lists" data-icon="list">רשימות</button>
+      <button data-view="strict" data-icon="lock">מצב קפדני</button>
+      <button data-view="alarm" data-icon="alarm">שעון מעורר</button>
+      <button data-view="stats" data-icon="chart">זמן מסך</button>
+      <button data-view="settings" data-icon="sliders">הגדרות</button>
+    </nav>
+    <div class="side-foot">
+      <button id="installBtn" class="btn btn-accent install-btn" hidden></button>
+      <div class="status-pill" id="extPill"><i></i><span>תוסף הדפדפן לא מחובר</span></div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <section id="view-home" class="view active"></section>
+    <section id="view-timer" class="view"></section>
+    <section id="view-rules" class="view"></section>
+    <section id="view-lists" class="view"></section>
+    <section id="view-strict" class="view"></section>
+    <section id="view-alarm" class="view"></section>
+    <section id="view-stats" class="view"></section>
+    <section id="view-settings" class="view"></section>
+  </main>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <button class="modal-x" id="modalClose" aria-label="סגירה"></button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="alarmOverlay" class="overlay" hidden>
+    <div class="overlay-card">
+      <div class="alarm-bell" id="alarmBell"></div>
+      <h2>בוקר טוב, הגיע הזמן לקום</h2>
+      <p>השעון ימשיך לצלצל עד שתפתרו את האתגר.</p>
+      <div id="alarmChallenge"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
