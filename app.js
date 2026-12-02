@@ -201,7 +201,7 @@ function guard(what) {
       return;
     }
     if (st.method === 'pin') {
-      openModal(`${head}<label class="field">קוד PIN<input type="password" inputmode="numeric" id="gPin" class="ltr" autocomplete="off"></label>
+      openModal(`${head}<label class="field">קוד PIN<input type="password" inputmode="numeric" id="gPin" class="ltr" autocomplete="new-password" name="magen-pin-check"></label>
         <div class="modal-actions"><button class="btn btn-primary" id="gOk">אישור</button><button class="btn btn-quiet" id="gNo">ביטול</button></div>`, () => res(false));
       const ok = () => {
         if (hash($('#gPin').value) === st.pin) { closeModal(true); res(true); }
@@ -779,8 +779,8 @@ views.strict = () => {
         <span class="tile lg ${st.method === k ? 'orange' : ''}">${ic(m[0])}</span><h3>${m[1]}</h3><p>${m[2]}</p></label>`).join('')}</div>
     <div class="sp"></div>
     <div class="card">
-      ${st.method === 'pin' ? `<div class="grid" style="grid-template-columns:1fr 1fr;gap:0 12px"><label class="field">קוד PIN · 4 ספרות לפחות<input type="password" inputmode="numeric" id="sPin" class="ltr"></label>
-        <label class="field">אימות הקוד<input type="password" inputmode="numeric" id="sPin2" class="ltr"></label></div>` : ''}
+      ${st.method === 'pin' ? `<div class="grid" style="grid-template-columns:1fr 1fr;gap:0 12px"><label class="field">קוד PIN · 4 ספרות לפחות<input type="password" inputmode="numeric" id="sPin" class="ltr" autocomplete="new-password" name="magen-pin-new" readonly onfocus="this.removeAttribute('readonly')"></label>
+        <label class="field">אימות הקוד<input type="password" inputmode="numeric" id="sPin2" class="ltr" autocomplete="new-password" name="magen-pin-confirm" readonly onfocus="this.removeAttribute('readonly')"></label></div>` : ''}
       ${st.method === 'date' ? `<label class="field" style="max-width:320px">נעול עד תאריך<input type="date" id="sUntil" min="${dayKey(new Date(Date.now() + 864e5))}" value="${st.until || ''}"></label>` : ''}
       ${st.method === 'text' ? `<label class="field" style="max-width:420px">אורך הטקסט · <span id="sLenV">${st.textLen}</span> תווים<input type="range" min="20" max="120" step="10" value="${st.textLen}" id="sLen"></label>` : ''}
       <button class="btn btn-accent btn-lg" data-act="strictOn">${ic('lock')}הפעלת מצב קפדני</button>
