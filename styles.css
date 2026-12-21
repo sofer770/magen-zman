@@ -335,8 +335,6 @@ code,.kbd{direction:ltr;display:inline-block;background:var(--line-2);border-rad
 [hidden]{display:none!important}
 
 /* ---------- פניות למנהל ---------- */
-.wa-fab{position:fixed;left:22px;bottom:22px;z-index:30;display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:13px 18px;background:#128c4a;color:#fff;font-weight:600;cursor:pointer;box-shadow:0 10px 26px -8px rgba(10,80,45,.65);transition:transform .15s}
-.wa-fab:hover{transform:translateY(-2px)}.wa-fab .ic{width:24px;height:24px}
 .btn-wa{background:#128c4a;color:#fff;border-color:transparent}.btn-wa:hover{background:#0f7a40;color:#fff}
 .ctopics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .ctopics label{display:flex;gap:9px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer}
@@ -344,8 +342,7 @@ code,.kbd{direction:ltr;display:inline-block;background:var(--line-2);border-rad
 .ctopics input{width:auto}
 .cphone{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;margin-top:16px;padding-top:16px;border-top:1px solid var(--line-2)}
 .cphone .cnum{font-size:2.3rem;line-height:1.2;font-weight:700;direction:ltr;color:var(--navy-700);letter-spacing:.01em}
-@media (max-width:860px){.wa-fab{bottom:calc(84px + env(safe-area-inset-bottom));left:14px;padding:13px}.wa-fab span{display:none}.ctopics{grid-template-columns:1fr}}
-@media print{.wa-fab{display:none}}
+@media (max-width:860px){.ctopics{grid-template-columns:1fr}}
 
 /* ---------- סיסמת הורה ---------- */
 .pw{-webkit-text-security:disc}
@@ -364,3 +361,13 @@ code,.kbd{direction:ltr;display:inline-block;background:var(--line-2);border-rad
 .gpick{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:8px;font-weight:400}.gpick label{display:flex;gap:8px;align-items:center;cursor:pointer}
 .chip small{margin-inline-start:6px}
 @media (max-width:1100px){.ggrid{grid-template-columns:repeat(2,1fr)}}@media (max-width:640px){.ggrid,.gpick{grid-template-columns:1fr}.phero{flex-wrap:wrap}}
+
+/* ---------- תפריט תחתון ומסך מנהל ---------- */
+#navMore{display:none}
+@media (max-width:860px){.nav{overflow:hidden}.nav .more-only{display:none}.nav #navMore{display:flex}.nav button{min-width:0;font-size:.74rem}}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mgrid button{display:flex;flex-direction:column;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:16px 6px;cursor:pointer;color:var(--navy-700);font-size:.95rem}
+.mgrid button.on{background:var(--blue-50);border-color:var(--blue-500);font-weight:600}.mgrid .ic{width:26px;height:26px}
+.abar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 16px;margin-bottom:16px;box-shadow:var(--sh-1)}.abar span:first-child{flex:1}.abar.on{border-color:var(--orange-500);background:var(--orange-100);font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.agroup{margin-bottom:12px;padding:16px 18px}.ajob{border-bottom:1px solid var(--line-2);padding:10px 0}.ajob summary{cursor:pointer}

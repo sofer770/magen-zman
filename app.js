@@ -16,6 +16,7 @@ const ICONS = {
   shield: '<path d="M12 2.5 4.5 5.5v6c0 4.8 3.2 8.8 7.5 10 4.3-1.2 7.5-5.2 7.5-10v-6z"/>',
   shieldCheck: '<path d="M12 2.5 4.5 5.5v6c0 4.8 3.2 8.8 7.5 10 4.3-1.2 7.5-5.2 7.5-10v-6z"/><path d="m9 12 2 2 4-4"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.7-6 7.5-6s6.9 2 7.5 6"/>',
   lock: '<rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 15v2"/>',
   alarm: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 2M5 3 2.5 5.5M19 3l2.5 2.5"/>',
@@ -87,6 +88,8 @@ const QUOTES = [
   'הזמן שלכם מוגבל – אל תבזבזו אותו על גלילה אינסופית.',
   'עבודה עמוקה היא כוח-על בעולם מלא הסחות דעת.'
 ];
+
+const APP_V = '13'; // להעלות יחד עם המספר ב-index.html בכל עדכון
 
 /* ---------------- state ---------------- */
 function defaults() {
@@ -1150,10 +1153,10 @@ function go(v) {
   current = v;
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  $('#navMore').classList.toggle('active', !!$(`#nav .more-only[data-view="${v}"]`));
   render(); window.scrollTo(0, 0);
   if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
 }
-$('#waFab').insertAdjacentHTML('afterbegin', ic('chat'));
 document.querySelectorAll('#nav button').forEach(b => { b.innerHTML = ic(b.dataset.icon) + `<span>${b.textContent}</span>`; });
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view); });
 $('#alarmBell').innerHTML = ic('alarm');
@@ -1496,6 +1499,10 @@ Object.assign(ACT, {
   lockNow: () => { unlockedUntil = 0; render(); toast('האזור ננעל'); },
   lockOff: async () => { if (!(await needLock('כדי לבטל את ההגנה צריך להקליד את הסיסמה.')) || !confirm('לבטל את סיסמת ההורה? כל מי שמשתמש במחשב יוכל לשנות את החסימות.')) return; S.lockPrev = S.lock.hash; S.lock = null; save(); render(); toast('סיסמת ההורה בוטלה'); },
   contact: el => openContact(el.dataset.topic),
+  navMore: () => { // בטלפון ובמסך צר: כל שאר התפריט
+    openModal(`<h2 style="margin-bottom:14px">תפריט</h2><div class="mgrid">${[...document.querySelectorAll('#nav .more-only')].map((b, i) => `<button class="${b.classList.contains('active') ? 'on' : ''}" data-act="navGo" data-i="${i}">${b.innerHTML}</button>`).join('')}</div>`);
+  },
+  navGo: el => { const b = document.querySelectorAll('#nav .more-only')[+el.dataset.i]; closeModal(true); b.click(); },
   guideOpen: () => Guide.open(extConnected && !extFilter),
   guideStep: el => Guide.show(+el.dataset.v),
   guideClose: () => closeModal(),
@@ -1509,6 +1516,16 @@ Object.assign(ACT, {
 });
 $('#extPill').dataset.act = 'guideOpen'; $('#extPill').title = 'הדרכה לחיבור התוסף'; $('#extPill').style.cursor = 'pointer';
 Guide.boot();
+
+/* ---------------- כניסת מנהל: 7 לחיצות על הלוגו ---------------- */
+let adminLoad = null, taps = 0, tapAt = 0;
+const loadAdmin = () => adminLoad ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'admin.js?v=' + APP_V; s.onload = () => ok(Admin.resume()); s.onerror = () => { adminLoad = null; no(); }; document.body.append(s); });
+document.addEventListener('click', e => {
+  if (!e.target.closest('.brand, .hero img')) return;
+  taps = Date.now() - tapAt < 1200 ? taps + 1 : 1; tapAt = Date.now();
+  if (taps === 7) { taps = 0; loadAdmin().then(() => go('admin'), () => toast('מסך המנהל לא נטען. בדקו את האינטרנט')); }
+});
+if (localStorage.getItem('mzAdminKey')) loadAdmin().catch(() => {});
 
 /* ---------------- boot ---------------- */
 if (S.focus.running && !S.focus.paused && Date.now() >= S.focus.endsAt) {

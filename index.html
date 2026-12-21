@@ -21,7 +21,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
   <aside class="sidebar">
@@ -36,14 +36,15 @@
       <button data-view="home" data-icon="home" class="active">ראשי</button>
       <button data-view="personal" data-icon="user">אזור אישי</button>
       <button data-view="timer" data-icon="hourglass">טיימר פוקוס</button>
-      <button data-view="rules" data-icon="shield">חסימות</button>
-      <button data-view="profiles" data-icon="calendar">פרופילים</button>
+      <button class="more-only" data-view="rules" data-icon="shield">חסימות</button>
+      <button class="more-only" data-view="profiles" data-icon="calendar">פרופילים</button>
       <button data-view="lists" data-icon="list">רשימות</button>
-      <button data-view="strict" data-icon="lock">מצב קפדני</button>
-      <button data-view="alarm" data-icon="alarm">שעון מעורר</button>
-      <button data-view="stats" data-icon="chart">זמן מסך</button>
-      <button data-view="settings" data-icon="sliders">הגדרות</button>
-      <button data-act="contact" data-icon="chat">פנייה למנהל</button>
+      <button class="more-only" data-view="strict" data-icon="lock">מצב קפדני</button>
+      <button class="more-only" data-view="alarm" data-icon="alarm">שעון מעורר</button>
+      <button class="more-only" data-view="stats" data-icon="chart">זמן מסך</button>
+      <button class="more-only" data-view="settings" data-icon="sliders">הגדרות</button>
+      <button class="more-only" data-act="contact" data-icon="chat">פנייה למנהל</button>
+      <button id="navMore" data-act="navMore" data-icon="more">עוד</button>
     </nav>
     <div class="side-foot">
       <button id="installBtn" class="btn btn-accent install-btn" hidden></button>
@@ -77,7 +78,6 @@
     </footer>
   </main>
 
-  <button class="wa-fab" id="waFab" data-act="contact" data-icon="chat" title="פנייה למנהל המערכת בוואטסאפ או בטלפון"><span>וואטסאפ</span></button>
 
   <div id="modal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true">
@@ -97,6 +97,6 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

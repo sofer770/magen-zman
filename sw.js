@@ -1,5 +1,5 @@
 // מגן זמן – service worker: עבודה ללא אינטרנט
-const CACHE = 'magen-zman-v1';
+const CACHE = 'magen-zman-v13';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'sites.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
@@ -14,7 +14,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then(r => {
+    fetch(e.request, e.request.mode === 'navigate' ? {} : { cache: 'no-cache' }).then(r => { // תמיד בודקים אם יש גרסה חדשה
       if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
       return r;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
