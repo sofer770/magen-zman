@@ -78,10 +78,19 @@ const Account = {
       <div class="row"><button class="btn" data-act="accEdit">${ic('edit')}עדכון פרטים</button><button class="btn btn-quiet" data-act="accPriv">מדיניות הפרטיות</button><span class="spacer"></span><button class="btn btn-quiet" data-act="accOut">יציאה מהחשבון</button><button class="btn btn-danger" data-act="accDel">מחיקת החשבון</button></div></div><div class="sp"></div>`;
   },
   /* ---- למנהל: רשימת הנרשמים. Firestore מאשר אותה רק לחשבון של המנהל ---- */
-  async all() { const F = await this.load(), q = await F.getDocs(F.collection(F.db, 'users')); return q.docs.map(d => ({ ...pickUser(d.data()), created: d.data().created?.toDate?.() || null, seen: d.data().seen?.toDate?.() || null })).sort((a, b) => (b.created || 0) - (a.created || 0)); },
+  async all() { const F = await this.load(), q = await F.getDocs(F.collection(F.db, 'users')); return q.docs.map(d => ({ uid: d.id, ...pickUser(d.data()), created: d.data().created?.toDate?.() || null, seen: d.data().seen?.toDate?.() || null })).sort((a, b) => (b.created || 0) - (a.created || 0)); },
+  async remove(uid) { const F = await this.load(); await F.deleteDoc(this.ref(F, uid)); },
+  async refresh() { // עדכון "כניסה אחרונה", ויציאה אם המנהל מחק את המשתמש
+    try {
+      const F = await this.load(), u = F.auth.currentUser; if (!u) return;
+      const d = await F.getDoc(this.ref(F, u.uid));
+      if (d.exists()) return void await F.updateDoc(this.ref(F, u.uid), { seen: F.serverTimestamp() });
+      localStorage.removeItem(this.KEY); this.me = null; await F.signOut(F.auth); this.welcome();
+    } catch (e) { /* אין אינטרנט, ממשיכים כרגיל */ }
+  },
   boot() {
     if (!this.on()) return;
-    this.me = this.local(); if (this.me) return;
+    this.me = this.local(); if (this.me) { this.refresh(); return; }
     this.welcome();
     this.load().then(F => { if (F.auth.currentUser) { this.user = F.auth.currentUser; return this.next(); } }).catch(() => {}); // עדיין מחובר ל-Google
   }
