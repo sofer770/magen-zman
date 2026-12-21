@@ -90,7 +90,7 @@ const QUOTES = [
   'עבודה עמוקה היא כוח-על בעולם מלא הסחות דעת.'
 ];
 
-const APP_V = '15'; // להעלות יחד עם המספר ב-index.html בכל עדכון
+const APP_V = '16'; // להעלות יחד עם המספר ב-index.html בכל עדכון
 
 /* ---------------- state ---------------- */
 function defaults() {
@@ -1111,6 +1111,7 @@ views.settings = () => {
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   return `
   ${pageHead('העדפות', 'הגדרות', '')}
+  ${typeof Account !== 'undefined' ? Account.card() : ''}
   <div class="grid g2">
     <div class="card">${cardHead('device', 'התקנה כאפליקציה', 'orange', isStandalone() ? '<span class="badge on">מותקנת</span>' : '')}
       ${isStandalone() ? '<p class="small muted">מגן זמן מותקנת במכשיר הזה.</p>' : `${installHelp()}<button class="btn btn-primary" data-act="install">${ic('download')}התקנה עכשיו</button>`}</div>
@@ -1132,7 +1133,7 @@ views.settings = () => {
   <div class="card">${cardHead('save', 'גיבוי ושחזור')}
     <div class="row"><button class="btn" data-act="export">${ic('download')}ייצוא נתונים</button><button class="btn" data-act="import">${ic('upload')}ייבוא נתונים</button>
       <span class="spacer"></span><button class="btn btn-danger" data-act="reset">${ic('trash')}איפוס כל הנתונים</button></div>
-    <p class="small faint" style="margin:14px 0 0">כל הנתונים נשמרים מקומית במכשיר זה בלבד ואינם נשלחים לשום שרת.</p></div>
+    <p class="small faint" style="margin:14px 0 0">החסימות, הרשימות ונתוני הגלישה נשמרים במכשיר זה בלבד ואינם נשלחים לשום שרת.</p></div>
   <p style="text-align:center;margin:26px 0 0"><a href="#" data-act="adminIn" class="small">כניסת מנהל</a></p>`;
 };
 
@@ -1486,13 +1487,14 @@ const Guide = {
   boot() {
     let check = false, seen = null;
     try { check = sessionStorage.getItem('mzGuideCheck'); sessionStorage.removeItem('mzGuideCheck'); seen = localStorage.getItem('mzGuideSeen'); } catch (e) { seen = 'x'; }
-    setTimeout(() => {
+    const run = () => {
       if (check) return extConnected && extFilter ? this.done() : this.failed();
       const want = extConnected ? (extFilter ? null : 'update5') : 'install';
       if (!want || seen === want || seen === 'x' || this.env().mobile || S.focus.running || !$('#modal').hidden || !$('#alarmOverlay').hidden) return;
       try { localStorage.setItem('mzGuideSeen', want); } catch (e) {}
       this.open(want === 'update5');
-    }, 2000);
+    };
+    setTimeout(() => { if ($('#gate')) Account.go = run; else run(); }, 2000); // קודם כניסה, ואחר כך ההדרכה
   }
 };
 Object.assign(ACT, {

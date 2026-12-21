@@ -97,7 +97,14 @@ const Admin = {
       <button class="btn" data-act="aNewGroup">${ic('plus')}קבוצה חדשה</button>
       <div class="section-title"><h2>עיסוקים</h2></div>
       <div class="card">${D.jobs.map((j, i) => `<details class="ajob"><summary>${esc(j.name)} <span class="faint small">${j.groups.length} קבוצות</span></summary><div class="gpick">${D.groups.map(g => `<label><input type="checkbox" data-chg="aJob" data-i="${i}" value="${esc(g.id)}" ${j.groups.includes(g.id) ? 'checked' : ''}><span>${esc(g.name)}</span></label>`).join('')}</div></details>`).join('')}</div>
-      <div class="sp-sm"></div><button class="btn btn-sm" data-act="aSave">${ic('download')}הורדת עותק של המאגר</button>`;
+      ${this.usersCard()}<div class="sp-sm"></div><button class="btn btn-sm" data-act="aSave">${ic('download')}הורדת עותק של המאגר</button>`;
+  },
+  users: null,
+  usersCard() {
+    if (!Account.on()) return '';
+    const U = this.users, d = x => x ? x.toLocaleDateString('he-IL') : '';
+    return `<div class="section-title"><h2>משתמשים רשומים</h2>${U ? `<span class="faint small">${U.length} משתמשים, ${U.filter(x => x.updates).length} מעוניינים בעדכונים</span>` : ''}</div><div class="card">${!U ? `<button class="btn" data-act="aUsers">${ic('user')}הצגת המשתמשים</button><p class="small muted" style="margin:10px 0 0">הרשימה נפתחת רק כשנכנסתם למגן זמן עם חשבון Google של המנהל.</p>`
+      : U.length ? `<div style="overflow:auto"><table class="utable"><tr><th>שם</th><th>טלפון</th><th>מייל</th><th>הצטרף</th><th>כניסה אחרונה</th><th>עדכונים</th></tr>${U.map(x => `<tr><td>${esc(x.name)}</td><td dir="ltr">${esc(x.phone)}</td><td dir="ltr">${esc(x.email)}</td><td>${d(x.created)}</td><td>${d(x.seen)}</td><td>${x.updates ? 'כן' : ''}</td></tr>`).join('')}</table></div><button class="btn btn-sm" style="margin-top:12px" data-act="aCsv">${ic('download')}הורדה לאקסל</button>` : '<p class="muted" style="margin:0">עוד אין משתמשים רשומים.</p>'}</div>`;
   },
   groupForm(g) {
     openModal(`${cardHead('list', g ? 'שינוי שם הקבוצה' : 'קבוצה חדשה', 'orange')}<form id="agForm"><label class="field">שם הקבוצה<input type="text" id="agN" value="${esc(g?.name || '')}"></label><label class="field">הסבר קצר<input type="text" id="agD" value="${esc(g?.desc || '')}"></label><div class="modal-actions"><button class="btn btn-primary">שמירה</button></div></form>`);
@@ -130,8 +137,14 @@ const Admin = {
           this.busy = false; render();
         },
         aReload: async () => { if (this.dirty() && !confirm('לבטל את השינויים שלא פורסמו?')) return; try { await this.load(); render(); toast('המאגר נטען מחדש'); } catch (e) { toast(e.message); } },
+        aUsers: async () => { try { this.users = await Account.all(); render(); } catch (e) { toast(/permission/.test(e?.code || '') ? 'החשבון שאיתו נכנסתם אינו חשבון המנהל' : Account.why(e)); } },
+        aCsv: () => {
+          const q = v => { const t = String(v ?? ''); return '"' + (/^[=+\-@]/.test(t) ? "'" + t : t).replace(/"/g, '""') + '"'; }, d = x => x ? x.toLocaleDateString('he-IL') : '';
+          const t = [['שם', 'טלפון', 'מייל', 'הצטרף', 'כניסה אחרונה', 'עדכונים'], ...this.users.map(x => [x.name, x.phone.replace(/^(05\d|07\d|0\d)(\d{7})$/, '$1-$2'), x.email, d(x.created), d(x.seen), x.updates ? 'כן' : 'לא'])].map(r => r.map(q).join(',')).join('\r\n');
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + t], { type: 'text/csv' })); a.download = 'magen-users.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        },
         aSave: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([this.text()], { type: 'application/json' })); a.download = 'sites.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
-        aOut: () => { if (this.dirty() && !confirm('יש שינויים שלא פורסמו. לצאת בכל זאת?')) return; this.token = ''; this.data = null; $('#adminNav')?.remove(); go('home'); toast('יצאתם ממסך המנהל'); },
+        aOut: () => { if (this.dirty() && !confirm('יש שינויים שלא פורסמו. לצאת בכל זאת?')) return; this.token = ''; this.data = null; this.users = null; $('#adminNav')?.remove(); go('home'); toast('יצאתם ממסך המנהל'); },
         aForgot: () => { this.first = true; render(); toast('הדביקו את המפתח ובחרו סיסמה חדשה'); }, aBack: () => { this.first = false; render(); }
       });
       CHG.aJob = el => { const j = this.data.jobs[+el.dataset.i]; j.groups = el.checked ? [...j.groups, el.value] : j.groups.filter(x => x !== el.value); const d = this.dirty(); $('.abar').classList.toggle('on', d); $('.abar span').textContent = d ? 'יש שינויים שעוד לא פורסמו' : 'הכול מפורסם'; $('[data-act=aPublish]').disabled = !d; };
