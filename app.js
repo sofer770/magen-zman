@@ -755,9 +755,9 @@ views.lists = () => `
   ${pageHead('רשימות', 'רשימות חסימה והיתר', 'רשימת החסימה נחסמת בזמן פוקוס ובחסימות שכוללות אותה. רשימת ההיתר גוברת על כל החסימות, חוץ מחסימת תוכן למבוגרים שפועלת תמיד.')}
   <div class="grid g2">
     ${['block', 'allow'].map(l => `<div class="card">
-      ${cardHead(l === 'block' ? 'ban' : 'checkCircle', l === 'block' ? 'רשימת חסימה' : 'רשימת היתר', l === 'block' ? 'red' : 'green', `<span class="faint small">${S.lists[l].length}</span>`)}
+      ${cardHead(l === 'block' ? 'ban' : 'checkCircle', l === 'block' ? 'רשימת חסימה' : 'רשימת היתר', l === 'block' ? 'red' : 'green', `<span class="faint small">${S.lists[l].length + (l === 'allow' ? 1 : 0)}</span>`)}
       <div class="row" style="margin-bottom:16px;flex-wrap:nowrap"><input type="text" class="ltr" id="add-${l}" placeholder="example.com" data-enter="${l}"><button class="btn ${l === 'block' ? 'btn-primary' : ''}" data-act="listAdd" data-l="${l}">${ic('plus')}הוספה</button></div>
-      ${S.lists[l].length ? `<div class="chips">${S.lists[l].map(x => `<span class="chip">${esc(x)}<button data-act="listDel" data-l="${l}" data-v="${esc(x)}" title="הסרה">${ic('x')}</button></span>`).join('')}</div>`
+      ${S.lists[l].length || l === 'allow' ? `<div class="chips">${l === 'allow' ? `<span class="chip" title="מאושר תמיד">${ic('lock')}el-habriut.co.il</span>` : ''}${S.lists[l].map(x => `<span class="chip">${esc(x)}<button data-act="listDel" data-l="${l}" data-v="${esc(x)}" title="הסרה">${ic('x')}</button></span>`).join('')}</div>`
         : empty('list', 'הרשימה ריקה')}
     </div>`).join('')}
   </div>
