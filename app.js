@@ -89,9 +89,9 @@ const QUOTES = [
 /* ---------------- state ---------------- */
 function defaults() {
   return {
-    settings: { work: 25, short: 5, long: 15, cycles: 4, autoBreak: true, sound: 'rain', volume: 0.5, blockAdult: false, blockStores: false, notify: true },
+    settings: { work: 25, short: 5, long: 15, cycles: 4, autoBreak: true, sound: 'rain', volume: 0.5, blockAdult: true, blockStores: false, imgFilter: false, imgFilterAll: false, notify: true },
     rules: [],
-    lists: { block: ['facebook.com', 'instagram.com', 'tiktok.com', 'youtube.com', 'x.com'], allow: [] },
+    lists: { block: ['facebook.com', 'instagram.com', 'tiktok.com', 'youtube.com', 'x.com'], allow: [], nofilter: [] },
     strict: { enabled: false, method: 'pin', pin: '', until: '', textLen: 40 },
     alarm: { enabled: false, time: '07:00', days: [0, 1, 2, 3, 4, 5, 6], challenge: 'math', problems: 3, level: 2, lastFired: '' },
     focus: { running: false, paused: false, phase: 'work', endsAt: 0, remaining: 25 * 60, cycle: 0, startedAt: 0 },
@@ -112,6 +112,7 @@ function load() {
   return defaults();
 }
 let S = load();
+S.settings.blockAdult = true; // חסימת תוכן למבוגרים פועלת תמיד, גם אחרי ייבוא גיבוי ישן
 function save() { localStorage.setItem(KEY, JSON.stringify(S)); syncExt(); }
 function web() {
   try { return JSON.parse(localStorage.getItem(WEBKEY)) || { domains: {}, rules: {} }; } catch (e) { return { domains: {}, rules: {} }; }
@@ -428,11 +429,11 @@ function checkLocation() {
 }
 
 /* ---------------- browser-extension bridge ---------------- */
-let extConnected = false;
+let extConnected = false, extFilter = false;
 function syncExt() {
   const payload = {
     rules: S.rules, lists: S.lists,
-    settings: { blockAdult: S.settings.blockAdult, blockStores: S.settings.blockStores },
+    settings: { blockAdult: true, blockStores: S.settings.blockStores, imgFilter: S.settings.imgFilter, imgFilterAll: S.settings.imgFilterAll },
     focus: { active: focusBlocking(), until: S.focus.endsAt },
     focusToday: focusMinutesOn(dayKey()), focusDay: dayKey(),
     locState: S.locState, strict: strictOn(), at: Date.now()
@@ -446,10 +447,10 @@ function updatePill() {
 }
 window.addEventListener('message', e => {
   if (e.source !== window || !e.data || e.data.source !== 'magen-ext') return;
-  const first = !extConnected; extConnected = true; updatePill();
+  const first = !extConnected; extConnected = true; extFilter = !!e.data.filter; updatePill();
   if (e.data.web) localStorage.setItem(WEBKEY, JSON.stringify(e.data.web));
   if (first) syncExt();
-  if (['home', 'stats', 'rules', 'settings'].includes(current) && $('#modal').hidden) render();
+  if ((['home', 'stats', 'rules', 'settings'].includes(current) || (first && current === 'lists')) && $('#modal').hidden) render();
 });
 
 /* ---------------- alarm ---------------- */
@@ -586,7 +587,7 @@ views.home = () => {
     <div class="grid" style="align-content:start">
       <div class="card">
         ${cardHead('puzzle', 'חסימה בפועל בדפדפן', '', extConnected ? '<span class="badge on">מחובר</span>' : '<span class="badge off">לא מחובר</span>')}
-        <p class="small muted">${extConnected ? 'החסימות ומדידת זמן המסך פועלות בדפדפן.' : 'כדי שאתרים ייחסמו באמת ושזמן הגלישה יימדד, התקינו את תוסף מגן זמן ל-Chrome / Edge במחשב.'}</p>
+        <p class="small muted">${extConnected ? 'החסימות ומדידת זמן המסך פועלות בדפדפן.' : 'כדי שאתרים ייחסמו באמת ושזמן הגלישה יימדד, התקינו את תוסף מגן זמן בכל דפדפן במחשב.'}</p>
         ${extConnected ? '' : `<button class="btn btn-sm" data-act="go" data-v="settings">איך מתקינים ${ic('arrowLeft')}</button>`}
       </div>
       ${!isStandalone() ? `<div class="card">${cardHead('device', 'התקנה למחשב ולטאבלט', 'orange')}
@@ -750,7 +751,7 @@ function openRuleEditor(type, id) {
 }
 
 views.lists = () => `
-  ${pageHead('רשימות', 'רשימות חסימה והיתר', 'רשימת החסימה נחסמת בזמן פוקוס ובחסימות שכוללות אותה. רשימת ההיתר גוברת תמיד – אתרים בה לעולם לא ייחסמו.')}
+  ${pageHead('רשימות', 'רשימות חסימה והיתר', 'רשימת החסימה נחסמת בזמן פוקוס ובחסימות שכוללות אותה. רשימת ההיתר גוברת על כל החסימות, חוץ מחסימת תוכן למבוגרים שפועלת תמיד.')}
   <div class="grid g2">
     ${['block', 'allow'].map(l => `<div class="card">
       ${cardHead(l === 'block' ? 'ban' : 'checkCircle', l === 'block' ? 'רשימת חסימה' : 'רשימת היתר', l === 'block' ? 'red' : 'green', `<span class="faint small">${S.lists[l].length}</span>`)}
@@ -761,10 +762,22 @@ views.lists = () => `
   </div>
   <div class="section-title"><h2>הגנות נוספות</h2></div>
   <div class="card">
-    <div class="rule"><span class="tile red">${ic('eyeOff')}</span><div class="rbody"><h3>חסימת תוכן למבוגרים</h3><p class="small muted" style="margin:0">חוסם אתרי תוכן בוטה ומפעיל חיפוש בטוח במנועי החיפוש.</p></div>
-      <label class="switch"><input type="checkbox" data-chg="protect" data-k="blockAdult" ${S.settings.blockAdult ? 'checked' : ''}><span></span></label></div>
+    <div class="rule"><span class="tile red">${ic('eyeOff')}</span><div class="rbody"><h3>חסימת תוכן למבוגרים</h3><p class="small muted" style="margin:0">חוסם אתרי תוכן בוטה ומפעיל חיפוש בטוח במנועי החיפוש. ההגנה קבועה ואי אפשר לכבות אותה.</p></div>
+      <span class="badge on">${ic('lock')} פועל תמיד</span></div>
     <div class="rule"><span class="tile orange">${ic('cart')}</span><div class="rbody"><h3>חסימת רכישות באפליקציות ומשחקים</h3><p class="small muted" style="margin:0">חוסם חנויות אפליקציות ומשחקים ברשת: Google Play, App Store, Microsoft Store, Steam ועוד.</p></div>
       <label class="switch"><input type="checkbox" data-chg="protect" data-k="blockStores" ${S.settings.blockStores ? 'checked' : ''}><span></span></label></div>
+  </div>
+  <div class="section-title"><h2>סינון תמונות בזמן אמת</h2></div>
+  <div class="card">
+    <div class="rule"><span class="tile">${ic('eyeOff')}</span><div class="rbody"><h3>טשטוש תמונות של נשים ותמונות לא צנועות</h3><p class="small muted" style="margin:0">פועל בכל אתר. כל תמונה מטושטשת עד שנבדקה, ורק תמונה תקינה נחשפת. הבדיקה נעשית במחשב שלכם ושום תמונה לא נשלחת החוצה.</p></div>
+      <label class="switch"><input type="checkbox" data-chg="protect" data-k="imgFilter" ${S.settings.imgFilter ? 'checked' : ''}><span></span></label></div>
+    ${S.settings.imgFilter ? `
+    ${extFilter ? '' : `<div class="notice small" style="margin:12px 0">${ic('info')}<span>${extConnected ? 'התוסף המותקן ישן ואינו כולל סינון תמונות. הורידו את הגרסה החדשה במסך ההגדרות.' : 'הסינון פועל רק כשתוסף הדפדפן מותקן. ההוראות נמצאות במסך ההגדרות.'}</span></div>`}
+    <div class="rule"><span class="tile orange">${ic('lock')}</span><div class="rbody"><h3>לטשטש כל אדם</h3><p class="small muted" style="margin:0">הגנה מחמירה: גם תמונות של גברים יטושטשו. מצמצם טעויות בזיהוי.</p></div>
+      <label class="switch"><input type="checkbox" data-chg="protect" data-k="imgFilterAll" ${S.settings.imgFilterAll ? 'checked' : ''}><span></span></label></div>
+    <h3 style="margin:16px 0 8px">אתרים ללא סינון</h3>
+    <div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><input type="text" class="ltr" id="add-nofilter" placeholder="example.com" data-enter="nofilter"><button class="btn" data-act="listAdd" data-l="nofilter">${ic('plus')}הוספה</button></div>
+    ${S.lists.nofilter.length ? `<div class="chips">${S.lists.nofilter.map(x => `<span class="chip">${esc(x)}<button data-act="listDel" data-l="nofilter" data-v="${esc(x)}" title="הסרה">${ic('x')}</button></span>`).join('')}</div>` : ''}` : ''}
   </div>`;
 
 views.strict = () => {
@@ -791,7 +804,7 @@ views.strict = () => {
     </div>`}
   <div class="section-title"><h2>מה מוגן?</h2></div>
   <div class="card"><div class="grid g2" style="gap:12px 24px">
-    ${['כיבוי, עריכה או מחיקה של חסימות', 'הסרה מרשימת החסימה והוספה לרשימת ההיתר', 'השהיה, דילוג או עצירה של סשן פוקוס', 'כיבוי הגנות תוכן למבוגרים ורכישות', 'ייבוא נתונים, איפוס וכיבוי מצב קפדני', 'יצירת חסימות חדשות – מותרת תמיד']
+    ${['כיבוי, עריכה או מחיקה של חסימות', 'הסרה מרשימת החסימה והוספה לרשימת ההיתר', 'השהיה, דילוג או עצירה של סשן פוקוס', 'כיבוי סינון תמונות וחסימת רכישות', 'ייבוא נתונים, איפוס וכיבוי מצב קפדני', 'יצירת חסימות חדשות – מותרת תמיד']
       .map((x, i) => `<div class="row small" style="flex-wrap:nowrap"><span style="color:${i === 5 ? 'var(--green)' : 'var(--orange-700)'};display:flex">${ic(i === 5 ? 'checkCircle' : 'lock')}</span>${x}</div>`).join('')}
   </div></div>`;
 };
@@ -866,13 +879,15 @@ views.settings = () => {
   </div>
   <div class="sp"></div>
   <div class="card">${cardHead('puzzle', 'תוסף דפדפן · חסימה אמיתית ומדידת זמן מסך', '', extConnected ? '<span class="badge on">מחובר</span>' : '<span class="badge off">לא מחובר</span>')}
-    <p class="small muted">אפליקציית ווב לא יכולה לחסום אתרים אחרים בעצמה. התוסף מקבל את החסימות מהאפליקציה, חוסם את האתרים בפועל ב-Chrome או Edge, ומודד את זמן הגלישה.</p>
+    <p class="small muted">אפליקציית ווב לא יכולה לחסום אתרים אחרים בעצמה. התוסף מקבל את החסימות מהאפליקציה, חוסם את האתרים בפועל ומודד את זמן הגלישה. יש להתקין אותו בכל דפדפן שבו גולשים, ולפתוח בו פעם אחת את מגן זמן.</p>
     <ol class="steps">
       <li><span>הורידו את <a href="magen-extension.zip" download>קובץ התוסף</a> וחלצו אותו לתיקייה קבועה.</span></li>
-      <li><span>פתחו בדפדפן את <code>chrome://extensions</code> או <code>edge://extensions</code>.</span></li>
+      <li><span>פתחו את מסך התוספים של הדפדפן. כתבו בשורת הכתובת: <code>chrome://extensions</code> · <code>edge://extensions</code> · <code>brave://extensions</code> · <code>opera://extensions</code> · <code>vivaldi://extensions</code>.</span></li>
       <li><span>הפעילו "מצב מפתח" ← "טעינת פריט לא ארוז" ← בחרו את התיקייה.</span></li>
       <li><span>רעננו את מגן זמן – הסטטוס יתחלף ל"מחובר".</span></li></ol>
-    <div class="notice blue small">${ic('info')}<span>באייפד ובטאבלטי אנדרואיד אין תמיכה בתוספים, ולכן שם האפליקציה משמשת לטיימר, צלילים, שעון מעורר ומעקב – בלי חסימה בפועל של אתרים ואפליקציות אחרות.</span></div></div>
+    <p class="small muted">כבר מותקנת גרסה קודמת? החליפו את הקבצים בתיקייה בקבצים החדשים ולחצו על סמל הרענון של מגן זמן במסך התוספים.</p>
+    <p class="small" id="ffLine" hidden><b>פיירפוקס (מחשב ואנדרואיד):</b> פתחו את מגן זמן בפיירפוקס ולחצו על <a href="magen-firefox.xpi">התקנת התוסף לפיירפוקס</a>.</p>
+    <div class="notice blue small">${ic('info')}<span>באייפון, באייפד ובכרום לאנדרואיד אין תמיכה בתוסף, ולכן שם האפליקציה משמשת לטיימר, צלילים, שעון מעורר ומעקב – בלי חסימה בפועל של אתרים ואפליקציות אחרות.</span></div></div>
   <div class="sp"></div>
   <div class="card">${cardHead('save', 'גיבוי ושחזור')}
     <div class="row"><button class="btn" data-act="export">${ic('download')}ייצוא נתונים</button><button class="btn" data-act="import">${ic('upload')}ייבוא נתונים</button>
@@ -880,7 +895,13 @@ views.settings = () => {
     <p class="small faint" style="margin:14px 0 0">כל הנתונים נשמרים מקומית במכשיר זה בלבד ואינם נשלחים לשום שרת.</p></div>`;
 };
 
+let ffReady = null;
+function showFirefoxLink() { // הקישור מופיע רק כשקובץ פיירפוקס החתום הועלה לאתר
+  ffReady ||= fetch('magen-firefox.xpi', { method: 'HEAD' }).then(r => r.ok, () => false);
+  ffReady.then(ok => { const l = $('#ffLine'); if (l) l.hidden = !ok; });
+}
 function render() {
+  if (current === 'settings') setTimeout(showFirefoxLink);
   $('#view-' + current).innerHTML = views[current]();
   if (current === 'timer') updateTimerUI(true);
   const len = $('#sLen'); if (len) len.oninput = () => { $('#sLenV').textContent = len.value; };
@@ -934,6 +955,7 @@ const ACT = {
     const l = el.dataset.l, inp = $('#add-' + l), items = parseTargets(inp.value);
     if (!items.length) return toast('הזינו כתובת אתר תקינה, למשל example.com');
     if (l === 'allow' && !(await guard('הוספה לרשימת ההיתר'))) return;
+    if (l === 'nofilter' && !(await guard('הוספת אתר ללא סינון תמונות'))) return;
     S.lists[l] = [...new Set([...S.lists[l], ...items])]; save(); render();
     setTimeout(() => $('#add-' + l)?.focus(), 30);
   },
@@ -1006,7 +1028,7 @@ const CHG = {
   },
   protect: async el => {
     if (!el.checked && !(await guard('כיבוי הגנה'))) { el.checked = true; return; }
-    S.settings[el.dataset.k] = el.checked; save();
+    S.settings[el.dataset.k] = el.checked; save(); if (el.dataset.k === 'imgFilter') render();
   },
   sMethod: el => { S.strict.method = el.value; save(); render(); },
   alarmOn: el => { S.alarm.enabled = el.checked; Sound.ensure(); save(); render(); if (el.checked) toast('השעון הופעל – השאירו את האפליקציה פתוחה'); },
