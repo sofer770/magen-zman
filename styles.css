@@ -346,3 +346,9 @@ code,.kbd{direction:ltr;display:inline-block;background:var(--line-2);border-rad
 .cphone .cnum{font-size:2.3rem;line-height:1.2;font-weight:700;direction:ltr;color:var(--navy-700);letter-spacing:.01em}
 @media (max-width:860px){.wa-fab{bottom:calc(84px + env(safe-area-inset-bottom));left:14px;padding:13px}.wa-fab span{display:none}.ctopics{grid-template-columns:1fr}}
 @media print{.wa-fab{display:none}}
+
+/* ---------- סיסמת הורה ---------- */
+.pw{-webkit-text-security:disc}
+.lockcard{max-width:420px;margin:6vh auto 0;text-align:center;padding:32px}.lockcard h2{margin:14px 0 6px;font-size:1.3rem}.lockcard .field{text-align:right}
+.lockbar{display:flex;align-items:center;gap:10px;background:var(--green-100);color:#0d6b46;border-radius:12px;padding:9px 14px;margin-bottom:18px;font-size:.92rem}.lockbar span{flex:1}
+.reccode{font-size:2.2rem;font-weight:700;text-align:center;letter-spacing:.12em;direction:ltr;background:var(--blue-50);border-radius:14px;padding:16px;user-select:all}

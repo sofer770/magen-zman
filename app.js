@@ -93,6 +93,7 @@ function defaults() {
     settings: { work: 25, short: 5, long: 15, cycles: 4, autoBreak: true, sound: 'rain', volume: 0.5, blockAdult: true, blockStores: false, imgFilter: false, imgFilterAll: false, imgVideo: true, imgVideoBlock: false, imgPdf: true, txtFilter: true, txtSearch: 'hide', notify: true },
     rules: [],
     profiles: [],
+    lock: null, lockPrev: '',
     lists: { block: ['facebook.com', 'instagram.com', 'tiktok.com', 'youtube.com', 'x.com'], allow: [], nofilter: [], banned: [], words: [] },
     strict: { enabled: false, method: 'pin', pin: '', until: '', textLen: 40 },
     alarm: { enabled: false, time: '07:00', days: [0, 1, 2, 3, 4, 5, 6], challenge: 'math', problems: 3, level: 2, lastFired: '' },
@@ -184,6 +185,70 @@ $('#modalClose').innerHTML = ic('x');
 $('#modalClose').onclick = () => closeModal();
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
+
+async function lockHash(pass, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pass).trim()), 'PBKDF2', false, ['deriveBits']);
+  const b = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 150000 }, k, 256);
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+/* ---------------- סיסמת הורה ---------------- */
+let unlockedUntil = 0, lockFails = 0, lockWait = 0;
+const LOCKED_VIEWS = ['rules', 'profiles', 'lists', 'strict'], OPEN_MIN = 10;
+const locked = () => !!S.lock && Date.now() > unlockedUntil;
+async function tryPass(p) { // מחזיר טקסט שגיאה, או ריק אם הצליח
+  if (Date.now() < lockWait) return 'יותר מדי ניסיונות. נסו שוב בעוד דקה.';
+  const h = await lockHash(p, S.lock.salt);
+  if (h === S.lock.hash || h === S.lock.rec) { lockFails = 0; unlockedUntil = Date.now() + OPEN_MIN * 60000; return ''; }
+  if (++lockFails >= 5) { lockFails = 0; lockWait = Date.now() + 60000; }
+  return 'הסיסמה שגויה.';
+}
+const passField = (id, label) => `<label class="field">${label}<input type="text" id="${id}" class="pw" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`;
+const lockScreen = () => `<div class="card lockcard"><span class="tile lg orange">${ic('lock')}</span><h2>האזור הזה מוגן בסיסמה</h2>
+  <p class="muted">רק מי שיודע את סיסמת ההורה יכול לראות ולשנות את החסימות.</p>
+  <form id="lockForm">${passField('lockPass', 'סיסמה')}<p class="small" id="lockErr" style="color:var(--red);min-height:1.5em"></p><button class="btn btn-primary btn-lg" style="width:100%;justify-content:center">כניסה</button></form>
+  <button class="btn btn-quiet" style="margin-top:10px" data-act="forgot">שכחתי סיסמה</button></div>`;
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'lockForm') return;
+  e.preventDefault(); const err = await tryPass($('#lockPass').value);
+  if (err) { $('#lockErr').textContent = err; $('#lockPass').value = ''; } else render();
+});
+function needLock(what) {
+  return new Promise(res => {
+    if (!locked()) return res(true);
+    openModal(`${cardHead('lock', 'צריך סיסמת הורה', 'orange')}<p>${esc(what)}</p><form id="nForm">${passField('nPass', 'סיסמה')}<p class="small" id="nErr" style="color:var(--red);min-height:1.5em"></p><div class="modal-actions"><button class="btn btn-primary">אישור</button><button type="button" class="btn btn-quiet" data-act="forgot">שכחתי סיסמה</button></div></form>`, () => res(false));
+    $('#nForm').onsubmit = async e => { e.preventDefault(); const err = await tryPass($('#nPass').value); if (err) { $('#nErr').textContent = err; $('#nPass').value = ''; } else { closeModal(true); res(true); } };
+  });
+}
+function openForgot() {
+  if (!S.lock) return;
+  openModal(`${cardHead('lock', 'שכחתי סיסמה', 'orange')}<p>כשהגדרתם את הסיסמה קיבלתם <b>קוד שחזור</b> של 8 ספרות. הקלידו אותו כאן, ותוכלו לבחור סיסמה חדשה.</p>
+    <form id="fForm"><label class="field">קוד שחזור<input type="text" inputmode="numeric" id="fCode" class="ltr" autocomplete="off" maxlength="12"></label><p class="small" id="fErr" style="color:var(--red);min-height:1.5em"></p>
+    <div class="modal-actions"><button class="btn btn-primary btn-lg">המשך לבחירת סיסמה חדשה</button></div></form>
+    <p class="small muted" style="margin-top:14px">אין לכם את הקוד? <a href="#" data-act="contact" data-topic="bug"><b>פנו למנהל המערכת</b></a>.</p>`);
+  $('#fForm').onsubmit = async e => {
+    e.preventDefault(); const err = await tryPass($('#fCode').value.replace(/\s|-/g, ''));
+    if (err) { $('#fErr').textContent = err.replace('הסיסמה שגויה', 'הקוד שגוי'); return; }
+    closeModal(true); render(); editLock();
+  };
+}
+async function editLock() {
+  if (S.lock && !(await needLock('כדי להחליף את הסיסמה צריך להקליד את הסיסמה הנוכחית.'))) return;
+  openModal(`${cardHead('lock', S.lock ? 'החלפת סיסמת הורה' : 'הגדרת סיסמת הורה', 'orange')}
+    <p>אחרי שתגדירו סיסמה, רק מי שיודע אותה יוכל לשנות את החסימות או לפתוח אתר חסום.</p>
+    <form id="sForm">${passField('sA', 'סיסמה חדשה (4 תווים לפחות)')}${passField('sB', 'שוב אותה סיסמה')}<p class="small" id="sErr" style="color:var(--red);min-height:1.5em"></p>
+    <div class="modal-actions"><button class="btn btn-primary btn-lg">שמירת הסיסמה</button></div></form>`);
+  $('#sForm').onsubmit = async e => {
+    e.preventDefault(); const a = $('#sA').value.trim(), b = $('#sB').value.trim();
+    if (a.length < 4) return void ($('#sErr').textContent = 'הסיסמה קצרה מדי.');
+    if (a !== b) return void ($('#sErr').textContent = 'שתי הסיסמאות אינן זהות.');
+    const rnd = n => [...crypto.getRandomValues(new Uint32Array(n))], salt = rnd(4).map(x => x.toString(36)).join(''), code = rnd(8).map(x => x % 10).join('');
+    const old = S.lock?.hash || S.lockPrev;
+    S.lock = { salt, hash: await lockHash(a, salt), rec: await lockHash(code, salt) }; S.lockPrev = old || ''; unlockedUntil = Date.now() + OPEN_MIN * 60000; save(); render();
+    openModal(`${cardHead('checkCircle', 'הסיסמה נשמרה', 'green')}<p><b>חשוב:</b> רשמו את קוד השחזור במקום שהילדים לא רואים. אם תשכחו את הסיסמה, הוא יפתח במקומה. הוא לא יוצג שוב.</p>
+      <div class="reccode">${code}</div><div class="modal-actions"><button class="btn btn-primary" data-act="guideClose">רשמתי</button></div>`);
+  };
+}
 
 /* ---------------- strict mode ---------------- */
 function strictOn() {
@@ -449,7 +514,7 @@ function syncExt() {
     settings: { blockAdult: true, blockStores: S.settings.blockStores, imgFilter: S.settings.imgFilter, imgFilterAll: S.settings.imgFilterAll, imgVideo: S.settings.imgVideo, imgVideoBlock: S.settings.imgVideoBlock, imgPdf: S.settings.imgPdf, txtFilter: S.settings.txtFilter, txtSearch: S.settings.txtSearch },
     focus: { active: focusBlocking(), until: S.focus.endsAt },
     focusToday: focusMinutesOn(dayKey()), focusDay: dayKey(),
-    locState: S.locState, strict: strictOn(), at: Date.now()
+    locState: S.locState, strict: strictOn(), at: Date.now(), lock: S.lock, lockPrev: S.lockPrev
   };
   window.postMessage({ source: 'magen-app', type: 'state', state: payload }, location.origin === 'null' ? '*' : location.origin);
 }
@@ -460,11 +525,16 @@ function updatePill() {
 }
 window.addEventListener('message', e => {
   if (e.source !== window || !e.data || e.data.source !== 'magen-ext') return;
-  const first = !extConnected; extConnected = true; extVer = e.data.ver || extVer; extFilter = e.data.filter >= 4; // גרסה 4: כולל גם פרופילים
+  const first = !extConnected; extConnected = true; extVer = e.data.ver || extVer; extFilter = e.data.filter >= 5; // גרסה 5: כולל גם סיסמת הורה
+  const L = e.data.lock, back = e.data.restore;
+  if (L && back && S.lock?.hash !== L.hash && S.lockPrev !== L.hash) { // נתוני האתר נמחקו או הוחלפו: ההגדרות המוגנות חוזרות מהתוסף
+    Object.assign(S, { lock: L, lockPrev: '', rules: back.rules || [], profiles: back.profiles || [], lists: deepMerge(defaults().lists, back.lists || {}) });
+    Object.assign(S.settings, back.settings); unlockedUntil = 0; save(); go(current);
+  } else if (S.lockPrev && (L?.hash || '') === (S.lock?.hash || '')) { S.lockPrev = ''; localStorage.setItem(KEY, JSON.stringify(S)); }
   updatePill();
   if (e.data.web) localStorage.setItem(WEBKEY, JSON.stringify(e.data.web));
   if (first) syncExt();
-  if ((['home', 'stats', 'rules', 'settings'].includes(current) || (first && current === 'lists')) && $('#modal').hidden) render();
+  if ((['home', 'stats', 'rules', 'settings'].includes(current) || (first && current === 'lists')) && $('#modal').hidden && !$('#lockForm')) render();
 });
 
 /* ---------------- alarm ---------------- */
@@ -839,6 +909,7 @@ function openProfileEditor(kit, id) {
 
 views.lists = () => `
   ${pageHead('רשימות', 'רשימות חסימה והיתר', 'רשימת החסימה נחסמת בזמן פוקוס ובחסימות שכוללות אותה. רשימת ההיתר גוברת על כל החסימות, חוץ מחסימת תוכן למבוגרים שפועלת תמיד.')}
+  ${S.lock ? '' : `<div class="notice blue small" style="margin-bottom:16px">${ic('lock')}<span>מגבילים ילד? <a href="#" data-act="lockEdit"><b>הגדירו סיסמת הורה</b></a>, ורק אתם תוכלו לשנות את החסימות.</span></div>`}
   <div class="grid g2">
     ${['block', 'allow'].map(l => `<div class="card">
       ${cardHead(l === 'block' ? 'ban' : 'checkCircle', l === 'block' ? 'רשימת חסימה' : 'רשימת היתר', l === 'block' ? 'red' : 'green', `<span class="faint small">${S.lists[l].length + (l === 'allow' ? 1 : 0)}</span>`)}
@@ -983,6 +1054,10 @@ views.settings = () => {
       ${perm === 'granted' ? '<span class="badge on">הרשאה ניתנה</span>' : perm === 'unsupported' ? '<span class="badge off">לא נתמך</span>' : '<button class="btn btn-sm" data-act="askNotify">מתן הרשאה</button>'}</div>
   </div>
   <div class="sp"></div>
+  <div class="card">${cardHead('lock', 'סיסמת הורה', 'orange', S.lock ? '<span class="badge on">פועלת</span>' : '<span class="badge off">לא הוגדרה</span>')}
+    <p class="small muted">להורה שרוצה להגביל ילד: בלי הסיסמה אי אפשר לשנות חסימות, פרופילים ורשימות, לפתוח אתר חסום או להיכנס למסך התוספים של הדפדפן.</p>
+    <div class="row"><button class="btn ${S.lock ? '' : 'btn-accent'}" data-act="lockEdit">${ic('lock')}${S.lock ? 'החלפת סיסמה' : 'הגדרת סיסמה'}</button>${S.lock ? `${locked() ? '' : '<button class="btn" data-act="lockNow">נעילה עכשיו</button>'}<button class="btn btn-danger" data-act="lockOff">ביטול הסיסמה</button>` : ''}</div></div>
+  <div class="sp"></div>
   <div class="card">${cardHead('puzzle', 'תוסף דפדפן · חסימה אמיתית ומדידת זמן מסך', '', extConnected ? '<span class="badge on">מחובר</span>' : '<span class="badge off">לא מחובר</span>')}
     <p class="small muted">אפליקציית ווב לא יכולה לחסום אתרים אחרים בעצמה. התוסף מקבל את החסימות מהאפליקציה, חוסם את האתרים בפועל ומודד את זמן הגלישה. יש להתקין אותו בכל דפדפן שבו גולשים, ולפתוח בו פעם אחת את מגן זמן.</p>
     <button class="btn btn-accent" data-act="guideOpen">${ic('info')}הדרכה פשוטה, צעד אחר צעד</button><div class="sp-sm"></div>
@@ -1002,7 +1077,10 @@ function showFirefoxLink() { // הקישור מופיע רק כשקובץ פיי
 }
 function render() {
   if (current === 'settings') setTimeout(showFirefoxLink);
-  $('#view-' + current).innerHTML = views[current]();
+  const shut = LOCKED_VIEWS.includes(current) && locked();
+  if (S.lock) LOCKED_VIEWS.forEach(v => { if (v !== current) $('#view-' + v).innerHTML = ''; });
+  $('#view-' + current).innerHTML = shut ? lockScreen() : (LOCKED_VIEWS.includes(current) && S.lock ? `<div class="lockbar">${ic('lock')}<span>האזור פתוח לכם עד ${new Date(unlockedUntil).toTimeString().slice(0, 5)}, ואז יינעל לבד.</span><button class="btn btn-sm btn-primary" data-act="lockNow">נעילה עכשיו</button></div>` : '') + views[current]();
+  if (shut) return void setTimeout(() => $('#lockPass')?.focus(), 50);
   if (current === 'timer') updateTimerUI(true);
   const len = $('#sLen'); if (len) len.oninput = () => { $('#sLenV').textContent = len.value; };
 }
@@ -1100,23 +1178,23 @@ const ACT = {
   strictOff: async () => { if (!(await guard('כיבוי מצב קפדני'))) return; S.strict.enabled = false; save(); render(); toast('מצב קפדני כובה'); },
   testAlarm: () => fireAlarm(true),
   export: () => {
-    const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...S, lock: null, lockPrev: '' }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `magen-zman-${dayKey()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   },
   import: async () => {
-    if (!(await guard('ייבוא נתונים'))) return;
+    if (!(await needLock('ייבוא נתונים משנה את החסימות.')) || !(await guard('ייבוא נתונים'))) return;
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
     i.onchange = async () => {
-      try { const d = JSON.parse(await i.files[0].text()); if (!d.settings || !d.rules) throw 0; S = deepMerge(defaults(), d); save(); render(); toast('הנתונים יובאו'); }
+      try { const d = JSON.parse(await i.files[0].text()); if (!d.settings || !d.rules) throw 0; const keep = { lock: S.lock, lockPrev: S.lockPrev }; S = Object.assign(deepMerge(defaults(), d), keep); save(); render(); toast('הנתונים יובאו'); }
       catch (e) { toast('הקובץ אינו גיבוי תקין של מגן זמן'); }
     };
     i.click();
   },
   reset: async () => {
-    if (!(await guard('איפוס כל הנתונים'))) return;
+    if (!(await needLock('איפוס מוחק את כל החסימות ואת הסיסמה.')) || !(await guard('איפוס כל הנתונים'))) return;
     if (!confirm('למחוק את כל הנתונים, החסימות וההיסטוריה? לא ניתן לבטל.')) return;
-    Sound.stop(); S = defaults(); save(); render(); toast('הנתונים אופסו');
+    const old = S.lock?.hash || ''; Sound.stop(); S = defaults(); S.lockPrev = old; save(); render(); toast('הנתונים אופסו');
   }
 };
 document.addEventListener('click', e => {
@@ -1175,6 +1253,7 @@ document.addEventListener('input', e => { if (e.target.dataset.chg === 'volume')
 let ticks = 0, lastDay = dayKey();
 function tick() {
   ticks++;
+  if (S.lock && unlockedUntil && Date.now() > unlockedUntil) { unlockedUntil = 0; if (LOCKED_VIEWS.includes(current)) { closeModal(); render(); } }
   const f = S.focus;
   if (f.running && !f.paused && Date.now() >= f.endsAt) phaseComplete();
   updateTimerUI();
@@ -1183,7 +1262,7 @@ function tick() {
     syncExt();
     const editing = !$('#modal').hidden || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
     if (dayKey() !== lastDay) { lastDay = dayKey(); if (!editing) render(); }
-    else if ((current === 'home' || current === 'rules' || current === 'profiles') && !editing) render();
+    else if ((current === 'home' || current === 'rules' || current === 'profiles') && !editing && !(LOCKED_VIEWS.includes(current) && locked())) render();
   }
   if (ticks % 180 === 0) checkLocation();
 }
@@ -1204,7 +1283,7 @@ function openContact(topic = 'ask') {
     <label class="field">מה תרצו לכתוב? (לא חובה)<textarea id="cText" placeholder="כתבו כאן במילים שלכם"></textarea></label>
     <a class="btn btn-wa btn-lg" id="cSend" target="_blank" rel="noopener" style="width:100%;justify-content:center">${ic('chat')}המשך לוואטסאפ</a>
     <p class="hint" style="margin-top:8px">וואטסאפ ייפתח עם ההודעה מוכנה. היא תישלח רק כשתלחצו שם על "שליחה". להודעה מצורפים סוג הדפדפן וגרסת מגן זמן, כדי שנוכל לעזור.</p>
-    <div class="cphone"><span>מעדיפים לדבר?</span><a class="cnum" href="tel:+${ADMIN.wa}">${ADMIN.show}</a><button class="btn btn-sm" id="cCopy">העתקת המספר</button></div></div>`);
+    <div class="cphone"><span>מעדיפים לדבר?</span><span class="cnum">${ADMIN.show}</span><button class="btn btn-sm" id="cCopy">העתקת המספר</button></div></div>`);
   const B = { chrome: 'Chrome', edge: 'Edge', opera: 'Opera', brave: 'Brave', firefox: 'Firefox', safari: 'Safari' };
   const sync = () => {
     const t = TOPICS[document.querySelector('input[name=cTopic]:checked').value], site = $('#cSite').value.trim(), text = $('#cText').value.trim(), e = Guide.env();
@@ -1280,7 +1359,7 @@ const Guide = {
     if (extConnected && extFilter) return this.done();
     this.step = 0;
     this.frame(update ? 'zap' : 'shield', update ? 'יש גרסה חדשה של מגן זמן' : 'ברוכים הבאים למגן זמן', `
-      <p>${update ? 'הגרסה החדשה מסננת גם סרטונים, קובצי PDF, מילים לא ראויות ותוצאות חיפוש, ויש בה פרופילים שפועלים לפי שעות. כדי לקבל אותה צריך להחליף את החלק הקטן שמותקן בדפדפן.' : 'כדי שמגן זמן יוכל לחסום אתרים ולטשטש תמונות, צריך להוסיף לדפדפן חלק קטן שנקרא <b>"תוסף"</b>. בלעדיו יעבדו רק הטיימר, הצלילים והשעון המעורר.'}</p>
+      <p>${update ? 'הגרסה החדשה מסננת גם סרטונים, קובצי PDF, מילים לא ראויות ותוצאות חיפוש, ויש בה פרופילים לפי שעות וסיסמת הורה. כדי לקבל אותה צריך להחליף את החלק הקטן שמותקן בדפדפן.' : 'כדי שמגן זמן יוכל לחסום אתרים ולטשטש תמונות, צריך להוסיף לדפדפן חלק קטן שנקרא <b>"תוסף"</b>. בלעדיו יעבדו רק הטיימר, הצלילים והשעון המעורר.'}</p>
       <ul class="g-list"><li>${ic('checkCircle')}6 שלבים קצרים, בערך 5 דקות</li><li>${ic('checkCircle')}עושים את זה פעם אחת בלבד</li><li>${ic('checkCircle')}לא צריך להבין במחשבים, נלווה אתכם בכל צעד</li></ul>`,
       `<button class="btn btn-accent btn-lg" data-act="guideStep" data-v="0">בואו נתחיל</button><button class="btn btn-quiet" data-act="guideClose">אחר כך</button>`);
   },
@@ -1312,14 +1391,18 @@ const Guide = {
     try { check = sessionStorage.getItem('mzGuideCheck'); sessionStorage.removeItem('mzGuideCheck'); seen = localStorage.getItem('mzGuideSeen'); } catch (e) { seen = 'x'; }
     setTimeout(() => {
       if (check) return extConnected && extFilter ? this.done() : this.failed();
-      const want = extConnected ? (extFilter ? null : 'update4') : 'install';
+      const want = extConnected ? (extFilter ? null : 'update5') : 'install';
       if (!want || seen === want || seen === 'x' || this.env().mobile || S.focus.running || !$('#modal').hidden || !$('#alarmOverlay').hidden) return;
       try { localStorage.setItem('mzGuideSeen', want); } catch (e) {}
-      this.open(want === 'update4');
+      this.open(want === 'update5');
     }, 2000);
   }
 };
 Object.assign(ACT, {
+  lockEdit: () => editLock(),
+  forgot: () => openForgot(),
+  lockNow: () => { unlockedUntil = 0; render(); toast('האזור ננעל'); },
+  lockOff: async () => { if (!(await needLock('כדי לבטל את ההגנה צריך להקליד את הסיסמה.')) || !confirm('לבטל את סיסמת ההורה? כל מי שמשתמש במחשב יוכל לשנות את החסימות.')) return; S.lockPrev = S.lock.hash; S.lock = null; save(); render(); toast('סיסמת ההורה בוטלה'); },
   contact: el => openContact(el.dataset.topic),
   guideOpen: () => Guide.open(extConnected && !extFilter),
   guideStep: el => Guide.show(+el.dataset.v),
