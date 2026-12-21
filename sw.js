@@ -1,6 +1,6 @@
 // מגן זמן – service worker: עבודה ללא אינטרנט
 const CACHE = 'magen-zman-v1';
-const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
+const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'sites.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

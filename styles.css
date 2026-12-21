@@ -352,3 +352,15 @@ code,.kbd{direction:ltr;display:inline-block;background:var(--line-2);border-rad
 .lockcard{max-width:420px;margin:6vh auto 0;text-align:center;padding:32px}.lockcard h2{margin:14px 0 6px;font-size:1.3rem}.lockcard .field{text-align:right}
 .lockbar{display:flex;align-items:center;gap:10px;background:var(--green-100);color:#0d6b46;border-radius:12px;padding:9px 14px;margin-bottom:18px;font-size:.92rem}.lockbar span{flex:1}
 .reccode{font-size:2.2rem;font-weight:700;text-align:center;letter-spacing:.12em;direction:ltr;background:var(--blue-50);border-radius:14px;padding:16px;user-select:all}
+
+/* ---------- אזור אישי ---------- */
+.phero{align-items:center;gap:18px;padding:22px 26px}.phero.poff{background:linear-gradient(135deg,#3b4a68,#26324b)}
+.ggrid{gap:14px;align-items:start}
+.gcard{padding:16px;transition:border-color .15s}.gcard.on{border-color:var(--green);background:#fafffc}
+.gtop{display:flex;align-items:center;gap:12px;cursor:pointer}.gtxt{flex:1;min-width:0}.gtxt b{display:block;font-weight:600}.gtxt small{color:var(--text-2);display:block;line-height:1.4}
+.gcard .btn-sm{margin-top:8px;padding-inline:6px}
+.glist{display:grid;gap:4px;margin-top:6px;border-top:1px solid var(--line-2);padding-top:10px}
+.glist label{display:flex;gap:9px;align-items:center;font-size:.92rem;cursor:pointer}.glist input,.gpick input{width:auto}
+.gpick{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:8px;font-weight:400}.gpick label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.chip small{margin-inline-start:6px}
+@media (max-width:1100px){.ggrid{grid-template-columns:repeat(2,1fr)}}@media (max-width:640px){.ggrid,.gpick{grid-template-columns:1fr}.phero{flex-wrap:wrap}}

@@ -1,0 +1,36 @@
+{
+  "updated": "2026-12-21",
+  "groups": [
+    {"id": "search", "name": "חיפוש ומפות", "icon": "globe", "desc": "גוגל, מפות, תרגום וג'ימייל", "sites": ["google.com", "google.co.il", "bing.com"]},
+    {"id": "gov", "name": "ממשלה ורשויות", "icon": "shield", "desc": "משרדי ממשלה, ביטוח לאומי, עיריות וזכויות", "sites": ["gov.il", "muni.il", "kolzchut.org.il", "israelpost.co.il"]},
+    {"id": "bank", "name": "בנקים וכרטיסי אשראי", "icon": "save", "desc": "ניהול חשבון, אשראי ותשלומים", "sites": ["bankhapoalim.co.il", "leumi.co.il", "discountbank.co.il", "mizrahi-tefahot.co.il", "fibi.co.il", "bank-yahav.co.il", "mercantile.co.il", "bankjerusalem.co.il", "cal-online.co.il", "isracard.co.il", "max.co.il", "payboxapp.com", "bitpay.co.il", "paypal.com"]},
+    {"id": "health", "name": "קופות חולים ורפואה", "icon": "checkCircle", "desc": "זימון תורים, קופות חולים ובתי חולים", "sites": ["clalit.co.il", "maccabi4u.co.il", "meuhedet.co.il", "leumit.co.il", "hadassah.org.il", "szmc.org.il", "mdais.org", "infomed.co.il"]},
+    {"id": "natural", "name": "בריאות טבעית ומחקר", "icon": "flame", "desc": "בריאות טבעית, תזונה ומאמרים מדעיים", "sites": ["el-habriut.co.il", "nih.gov", "who.int", "cochrane.org", "examine.com"]},
+    {"id": "torah", "name": "תורה ולימוד", "icon": "list", "desc": "ספרים, דף יומי ושיעורים", "sites": ["hebrewbooks.org", "sefaria.org", "sefaria.org.il", "dirshu.co.il", "dafyomi.co.il", "mechon-mamre.org", "chabad.org", "yeshiva.org.il", "hidabroot.org"]},
+    {"id": "transport", "name": "נסיעות ותחבורה", "icon": "pin", "desc": "אוטובוסים, רכבות וניווט", "sites": ["rail.co.il", "egged.co.il", "bus.co.il", "kavim-t.co.il", "dan.co.il", "ravkavonline.co.il", "moovitapp.com", "waze.com"]},
+    {"id": "shop", "name": "קניות לבית", "icon": "cart", "desc": "סופרים, פארם, חשמל וריהוט", "sites": ["shufersal.co.il", "rami-levy.co.il", "yohananof.co.il", "victoryonline.co.il", "super-pharm.co.il", "ksp.co.il", "ivory.co.il", "zap.co.il", "ace.co.il", "homecenter.co.il", "ikea.com", "iherb.com"]},
+    {"id": "bills", "name": "תקשורת וחשבונות בית", "icon": "bell", "desc": "חשמל, טלפון, אינטרנט ומים", "sites": ["iec.co.il", "bezeq.co.il", "hot.net.il", "partner.co.il", "cellcom.co.il", "pelephone.co.il", "hotmobile.co.il", "golantelecom.co.il", "hagihon.co.il"]},
+    {"id": "office", "name": "כלי משרד", "icon": "keyboard", "desc": "דואר, מסמכים ופגישות", "sites": ["outlook.com", "office.com", "live.com", "microsoft.com", "microsoftonline.com", "zoom.us", "dropbox.com", "wetransfer.com", "ilovepdf.com", "smallpdf.com", "canva.com", "claude.ai"]},
+    {"id": "business", "name": "ניהול עסק", "icon": "chart", "desc": "חשבוניות, סליקה ובניית אתרים", "sites": ["greeninvoice.co.il", "icount.co.il", "ezcount.co.il", "rivhit.co.il", "takbull.co.il", "cardcom.co.il", "tranzila.com", "wix.com"]},
+    {"id": "study", "name": "לימודים וידע", "icon": "target", "desc": "מילונים, אנציקלופדיות ולימוד", "sites": ["hamichlol.org.il", "morfix.co.il", "milog.co.il", "hebrew-academy.org.il", "britannica.com", "cet.ac.il", "openu.ac.il", "khanacademy.org", "geogebra.org"]},
+    {"id": "tech", "name": "מחשבים ופיתוח", "icon": "device", "desc": "קוד, תיעוד ובניית אתרים", "sites": ["github.com", "stackoverflow.com", "mozilla.org", "w3schools.com", "python.org", "npmjs.com", "wordpress.org", "elementor.com", "cloudflare.com"]},
+    {"id": "law", "name": "משפט", "icon": "lock", "desc": "חוקים, פסיקה וזכויות", "sites": ["nevo.co.il", "psakdin.co.il", "takdin.co.il", "israelbar.org.il", "kolzchut.org.il"]},
+    {"id": "home", "name": "דירות ונדל\"ן", "icon": "home", "desc": "קנייה, שכירות ומחירי דירות", "sites": ["yad2.co.il", "madlan.co.il", "komo.co.il"]},
+    {"id": "jobs", "name": "חיפוש עבודה", "icon": "clock", "desc": "לוחות דרושים", "sites": ["drushim.co.il", "alljobs.co.il", "jobmaster.co.il"]},
+    {"id": "ship", "name": "משלוחים", "icon": "upload", "desc": "דואר ומעקב חבילות", "sites": ["israelpost.co.il", "ups.com", "dhl.com", "fedex.com", "17track.net"]}
+  ],
+  "jobs": [
+    {"id": "therapist", "name": "מטפל או יועץ בריאות", "groups": ["natural", "health", "search", "office", "business", "bank", "gov"]},
+    {"id": "torah", "name": "אברך או בחור ישיבה", "groups": ["torah", "transport", "health"]},
+    {"id": "teacher", "name": "מורה או מלמד", "groups": ["study", "torah", "search", "office", "gov"]},
+    {"id": "home", "name": "ניהול הבית", "groups": ["shop", "bills", "health", "bank", "gov", "transport"]},
+    {"id": "business", "name": "בעל עסק", "groups": ["business", "bank", "office", "search", "gov", "ship"]},
+    {"id": "accounts", "name": "הנהלת חשבונות", "groups": ["business", "bank", "gov", "office", "search"]},
+    {"id": "student", "name": "סטודנט או תלמיד", "groups": ["study", "search", "office", "transport"]},
+    {"id": "tech", "name": "מחשבים ופיתוח", "groups": ["tech", "search", "office"]},
+    {"id": "driver", "name": "נהג או שליח", "groups": ["transport", "ship", "search"]},
+    {"id": "law", "name": "עורך דין", "groups": ["law", "gov", "office", "search", "bank"]},
+    {"id": "agent", "name": "תיווך ונדל\"ן", "groups": ["home", "gov", "search", "office", "bank"]},
+    {"id": "jobseek", "name": "מחפש עבודה", "groups": ["jobs", "search", "office", "gov", "transport"]}
+  ]
+}

@@ -16,6 +16,7 @@ const ICONS = {
   shield: '<path d="M12 2.5 4.5 5.5v6c0 4.8 3.2 8.8 7.5 10 4.3-1.2 7.5-5.2 7.5-10v-6z"/>',
   shieldCheck: '<path d="M12 2.5 4.5 5.5v6c0 4.8 3.2 8.8 7.5 10 4.3-1.2 7.5-5.2 7.5-10v-6z"/><path d="m9 12 2 2 4-4"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.7-6 7.5-6s6.9 2 7.5 6"/>',
   lock: '<rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 15v2"/>',
   alarm: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 2M5 3 2.5 5.5M19 3l2.5 2.5"/>',
   chart: '<path d="M4 20V4M4 20h16M8.5 16v-4M13 16V8M17.5 16v-6"/>',
@@ -94,6 +95,7 @@ function defaults() {
     rules: [],
     profiles: [],
     lock: null, lockPrev: '',
+    personal: { on: false, name: '', job: '', groups: [], sites: [], off: [] },
     lists: { block: ['facebook.com', 'instagram.com', 'tiktok.com', 'youtube.com', 'x.com'], allow: [], nofilter: [], banned: [], words: [] },
     strict: { enabled: false, method: 'pin', pin: '', until: '', textLen: 40 },
     alarm: { enabled: false, time: '07:00', days: [0, 1, 2, 3, 4, 5, 6], challenge: 'math', problems: 3, level: 2, lastFired: '' },
@@ -194,7 +196,7 @@ async function lockHash(pass, salt) {
 
 /* ---------------- סיסמת הורה ---------------- */
 let unlockedUntil = 0, lockFails = 0, lockWait = 0;
-const LOCKED_VIEWS = ['rules', 'profiles', 'lists', 'strict'], OPEN_MIN = 10;
+const LOCKED_VIEWS = ['personal', 'rules', 'profiles', 'lists', 'strict'], OPEN_MIN = 10;
 const locked = () => !!S.lock && Date.now() > unlockedUntil;
 async function tryPass(p) { // מחזיר טקסט שגיאה, או ריק אם הצליח
   if (Date.now() < lockWait) return 'יותר מדי ניסיונות. נסו שוב בעוד דקה.';
@@ -484,6 +486,7 @@ function currentBlocks() {
   const out = [];
   if (focusBlocking()) out.push({ icon: 'hourglass', title: 'סשן פוקוס פעיל', targets: S.lists.block });
   S.rules.forEach(r => { const s = ruleStatus(r); if (s.blocking) out.push({ icon: RULE_TYPES[r.type].icon, title: r.name, targets: ruleTargets(r) }); });
+  if (S.personal.on) out.push({ icon: 'user', title: 'האזור האישי - פתוחים רק האתרים שנבחרו', targets: [] });
   S.profiles.filter(p => profileOn(p)).forEach(p => out.push({ icon: 'calendar', title: `פרופיל "${p.name}"` + (p.mode === 'white' ? ' - הכול חסום, חוץ מהאתרים שאישרתם' : ''), targets: p.mode === 'white' ? [] : profileSites(p) }));
   return out;
 }
@@ -510,7 +513,7 @@ function checkLocation() {
 let extConnected = false, extFilter = false, extVer = '';
 function syncExt() {
   const payload = {
-    rules: S.rules, profiles: S.profiles, lists: S.lists,
+    rules: S.rules, profiles: extProfiles(), personal: S.personal, lists: S.lists,
     settings: { blockAdult: true, blockStores: S.settings.blockStores, imgFilter: S.settings.imgFilter, imgFilterAll: S.settings.imgFilterAll, imgVideo: S.settings.imgVideo, imgVideoBlock: S.settings.imgVideoBlock, imgPdf: S.settings.imgPdf, txtFilter: S.settings.txtFilter, txtSearch: S.settings.txtSearch },
     focus: { active: focusBlocking(), until: S.focus.endsAt },
     focusToday: focusMinutesOn(dayKey()), focusDay: dayKey(),
@@ -528,7 +531,7 @@ window.addEventListener('message', e => {
   const first = !extConnected; extConnected = true; extVer = e.data.ver || extVer; extFilter = e.data.filter >= 5; // גרסה 5: כולל גם סיסמת הורה
   const L = e.data.lock, back = e.data.restore;
   if (L && back && S.lock?.hash !== L.hash && S.lockPrev !== L.hash) { // נתוני האתר נמחקו או הוחלפו: ההגדרות המוגנות חוזרות מהתוסף
-    Object.assign(S, { lock: L, lockPrev: '', rules: back.rules || [], profiles: back.profiles || [], lists: deepMerge(defaults().lists, back.lists || {}) });
+    Object.assign(S, { lock: L, lockPrev: '', rules: back.rules || [], profiles: (back.profiles || []).filter(p => p.id !== 'personal').map(({ own, ...p }) => ({ ...p, sites: own || p.sites })), personal: { ...defaults().personal, ...back.personal }, lists: deepMerge(defaults().lists, back.lists || {}) });
     Object.assign(S.settings, back.settings); unlockedUntil = 0; save(); go(current);
   } else if (S.lockPrev && (L?.hash || '') === (S.lock?.hash || '')) { S.lockPrev = ''; localStorage.setItem(KEY, JSON.stringify(S)); }
   updatePill();
@@ -834,8 +837,65 @@ function openRuleEditor(type, id) {
   };
 }
 
+/* ---------------- אזור אישי וקבוצות תוכן ---------------- */
+// המאגר נמצא בקובץ sites.json. עותק נשמר במכשיר, כדי שלא ייעלם כשאין אינטרנט
+const CATKEY = 'mzSites';
+let CAT = { groups: [], jobs: [] };
+try { CAT = JSON.parse(localStorage.getItem(CATKEY)) || CAT; } catch (e) { /* ignore */ }
+const catReady = fetch('sites.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
+  if (!Array.isArray(d.groups) || !d.groups.length) return;
+  CAT = { groups: d.groups.map(g => ({ ...g, sites: (g.sites || []).map(normDomain).filter(Boolean) })), jobs: d.jobs || [] };
+  localStorage.setItem(CATKEY, JSON.stringify(CAT)); syncExt();
+  if (current === 'personal' && $('#modal').hidden && !$('#lockForm') && document.activeElement?.tagName !== 'INPUT') render();
+}).catch(() => {});
+const groupSites = ids => CAT.groups.filter(g => (ids || []).includes(g.id)).flatMap(g => g.sites);
+const personalSites = () => [...new Set([...groupSites(S.personal.groups).filter(x => !S.personal.off.includes(x)), ...S.personal.sites])];
+function extProfiles() { // התוסף מקבל רשימות אתרים מלאות, כך שאינו צריך להכיר את הקבוצות
+  const out = S.profiles.map(p => ({ ...p, own: p.sites, sites: p.mode === 'white' ? [...new Set([...p.sites, ...groupSites(p.groups)])] : p.sites }));
+  if (S.personal.on) {
+    const sites = CAT.groups.length ? personalSites() : S.personal.last || S.personal.sites; // המאגר עוד לא נטען: הרשימה האחרונה
+    if (CAT.groups.length && JSON.stringify(S.personal.last) !== JSON.stringify(sites)) { S.personal.last = sites; localStorage.setItem(KEY, JSON.stringify(S)); }
+    out.push({ id: 'personal', name: 'האזור האישי', enabled: true, manual: true, mode: 'white', sites, times: [] });
+  }
+  return out;
+}
+let catFind = '', openGroup = '';
+const groupCard = g => {
+  const on = S.personal.groups.includes(g.id), show = openGroup === g.id, left = g.sites.filter(x => !S.personal.off.includes(x)).length;
+  return `<div class="card gcard ${on ? 'on' : ''}"><label class="gtop"><span class="tile ${on ? 'green' : ''}">${ic(ICONS[g.icon] ? g.icon : 'globe')}</span><span class="gtxt"><b>${esc(g.name)}</b><small>${esc(g.desc || '')}</small></span><span class="switch"><input type="checkbox" data-chg="pGroup" data-id="${esc(g.id)}" ${on ? 'checked' : ''}><span></span></span></label>
+    <button class="btn btn-quiet btn-sm" data-act="showGroup" data-id="${esc(g.id)}">${show ? 'סגירת הרשימה' : `${on && left < g.sites.length ? `${left} מתוך ${g.sites.length}` : g.sites.length} אתרים - הצגה`}</button>
+    ${show ? `<div class="glist">${g.sites.map(x => `<label><input type="checkbox" data-chg="pSite" data-g="${esc(g.id)}" value="${esc(x)}" ${on && !S.personal.off.includes(x) ? 'checked' : ''}><span dir="ltr">${esc(x)}</span></label>`).join('')}</div>` : ''}</div>`;
+};
+const findResults = () => {
+  const q = catFind.trim().toLowerCase(); if (q.length < 2) return '';
+  const hit = CAT.groups.flatMap(g => g.sites.filter(x => x.includes(q) || (g.name + ' ' + (g.desc || '')).includes(q)).map(x => [x, g]));
+  return hit.length ? `<div class="chips" style="margin-top:12px">${hit.slice(0, 40).map(([x, g]) => `<span class="chip"><span dir="ltr">${esc(x)}</span><small class="faint">${esc(g.name)}</small></span>`).join('')}</div>`
+    : `<p class="small muted" style="margin:12px 0 0">לא נמצא במאגר. אפשר להוסיף אותו למטה ב"אתרים שלי", או <a href="#" data-act="contact" data-topic="add"><b>לבקש מהמנהל להוסיף אותו למאגר</b></a>.</p>`;
+};
+views.personal = () => {
+  const P = S.personal, n = personalSites().length;
+  return `
+  ${pageHead('אזור אישי', P.name ? `שלום, ${esc(P.name)}` : 'האינטרנט שלי', 'בוחרים את הקבוצות שמתאימות לעבודה ולבית, ורק האתרים האלה יהיו פתוחים.')}
+  <div class="hero phero ${P.on ? '' : 'poff'}"><span class="tile lg ${P.on ? 'green' : ''}">${ic(P.on ? 'checkCircle' : 'globe')}</span><div style="flex:1"><h2 style="font-size:1.35rem;margin:0 0 4px">${P.on ? 'רק האתרים שבחרתם פתוחים' : 'כל האתרים פתוחים'}</h2>
+    <p class="quote" style="margin:0">${P.on ? `${n} אתרים פתוחים. כל השאר חסום.` : `בחרתם ${n} אתרים. כשתהיו מוכנים, הפעילו.`}</p></div>
+    <button class="btn ${P.on ? 'btn-glass' : 'btn-accent btn-lg'}" data-act="pToggle">${P.on ? 'כיבוי' : 'הפעלה'}</button></div>
+  ${extFilter ? '' : `<div class="notice small" style="margin-top:16px">${ic('info')}<span>החסימה פועלת רק במחשב שבו מותקן התוסף בגרסה החדשה. <a href="#" data-act="guideOpen"><b>לחצו כאן להדרכה פשוטה</b></a></span></div>`}
+  <div class="section-title"><h2>1. מי אני?</h2></div>
+  <div class="card"><div class="grid g2" style="gap:0 16px"><label class="field">השם שלי (לא חובה)<input type="text" id="pMe" data-chg="pName" value="${esc(P.name)}"></label>
+    <label class="field">העיסוק שלי<select data-chg="pJob"><option value="">בחירה מהרשימה</option>${CAT.jobs.map(j => `<option value="${esc(j.id)}" ${P.job === j.id ? 'selected' : ''}>${esc(j.name)}</option>`).join('')}</select></label></div>
+    <p class="small muted" style="margin:0">כשבוחרים עיסוק, הקבוצות המתאימות לו נדלקות. אפשר להוסיף ולהוריד.</p></div>
+  <div class="section-title"><h2>2. אילו קבוצות אני צריך?</h2><span class="faint small">${P.groups.length} נבחרו</span></div>
+  ${CAT.groups.length ? `<div class="card" style="margin-bottom:16px"><label class="field" style="margin:0">חיפוש אתר במאגר<input type="text" id="catFind" data-find="1" value="${esc(catFind)}" placeholder="למשל: דואר, בנק, clalit"></label><div id="catHits">${findResults()}</div></div>
+  <div class="grid g3 ggrid">${CAT.groups.map(groupCard).join('')}</div>` : `<div class="card">${empty('globe', 'המאגר לא נטען. בדקו את החיבור לאינטרנט ורעננו.')}</div>`}
+  <div class="section-title"><h2>3. אתרים שלי</h2></div>
+  <div class="card"><p class="small muted">אתר שחסר במאגר? הוסיפו אותו כאן, והוא יהיה פתוח רק אצלכם.</p>
+    <div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><input type="text" class="ltr" id="add-personal" placeholder="example.com" data-enter="personal"><button class="btn btn-primary" data-act="listAdd" data-l="personal">${ic('plus')}הוספה</button></div>
+    ${P.sites.length ? `<div class="chips">${P.sites.map(x => `<span class="chip">${esc(x)}<button data-act="listDel" data-l="personal" data-v="${esc(x)}" title="הסרה">${ic('x')}</button></span>`).join('')}</div>` : ''}</div>
+  <p class="small muted" style="margin-top:12px">הסינונים האחרים ממשיכים לפעול גם באתרים הפתוחים. הנתונים נשמרים רק במכשיר הזה.</p>`;
+};
+
 /* ---------------- פרופילים ---------------- */
-const profileSites = p => [...new Set([...(p.sites || []), ...(p.mode === 'black' && p.useBlocklist ? S.lists.block : [])])];
+const profileSites = p => [...new Set([...(p.sites || []), ...(p.mode === 'white' ? groupSites(p.groups) : []), ...(p.mode === 'black' && p.useBlocklist ? S.lists.block : [])])];
 const WEEK = [0, 1, 2, 3, 4, 5, 6], STUDY = [0, 1, 2, 3, 4];
 const PROFILE_KITS = {
   study: ['target', 'לימודים או עבודה', 'חוסם אתרים שמסיחים את הדעת בשעות הבוקר.', { name: 'לימודים', mode: 'black', useBlocklist: true, times: [{ days: STUDY, from: '08:00', to: '13:00' }] }],
@@ -878,15 +938,16 @@ function openProfileEditor(kit, id) {
       <label class="pmode"><input type="radio" name="pMode" value="white" ${p.mode === 'white' ? 'checked' : ''}><span><b>רשימה לבנה</b> - רק האתרים שאכתוב יהיו פתוחים, וכל השאר ייחסמו</span></label>
       <label class="pmode"><input type="radio" name="pMode" value="black" ${p.mode === 'black' ? 'checked' : ''}><span><b>רשימה שחורה</b> - האתרים שאכתוב ייחסמו, וכל השאר יהיו פתוחים</span></label></div>
     <label class="field"><span id="pLbl"></span><textarea id="pSites" placeholder="example.com&#10;example.co.il">${esc(p.sites.join('\n'))}</textarea></label>
+    <div class="field" id="pGr">קבוצות מהמאגר שיהיו פתוחות<div class="gpick">${CAT.groups.map(g => `<label><input type="checkbox" value="${esc(g.id)}" ${(p.groups || []).includes(g.id) ? 'checked' : ''}><span>${esc(g.name)}</span></label>`).join('')}</div></div>
     <div id="pBL">${sw('p_useBlocklist', `לחסום גם את רשימת החסימה שלי (${S.lists.block.length} אתרים)`)}</div>
-    <p class="hint" id="pHint">שימו לב: גם גוגל נחסם, אלא אם תוסיפו אותו: google.com, google.co.il. אם הרשימה ריקה, כל האתרים יהיו סגורים.</p>
+    <p class="hint" id="pHint">שימו לב: גם גוגל נחסם, אלא אם תסמנו את הקבוצה "חיפוש ומפות". אם לא בחרתם כלום, כל האתרים יהיו סגורים.</p>
     <div class="field">מתי הפרופיל יפעל לבד?<div id="pTimes">${p.times.map(row).join('')}</div><button class="btn btn-sm" id="pAdd">${ic('plus')}הוספת זמן נוסף</button></div>
     <div class="field" style="margin-bottom:4px">הגנות נוספות בזמן הפרופיל</div>
     ${sw('p_img', 'לטשטש תמונות של נשים ותמונות לא צנועות')}${sw('p_imgAll', 'לטשטש כל אדם')}${sw('p_words', 'להסתיר מילים לא ראויות')}${sw('p_stores', 'לחסום חנויות אפליקציות ומשחקים')}
     <p class="hint">סינון שכבר דולק אצלכם במסך "רשימות" ימשיך לפעול. הפרופיל רק מוסיף עליו.</p>
     <div class="modal-actions"><button class="btn btn-primary" id="pSave">${ic('check')}שמירה</button><button class="btn btn-quiet" id="pCancel">ביטול</button></div>`);
   const box = $('#pTimes'), mode = () => document.querySelector('input[name=pMode]:checked').value;
-  const sync = () => { const w = mode() === 'white'; $('#pLbl').textContent = w ? 'אתרים שיהיו פתוחים · שורה לכל אתר' : 'אתרים לחסימה · שורה לכל אתר'; $('#pBL').hidden = w; $('#pHint').hidden = !w; };
+  const sync = () => { const w = mode() === 'white'; $('#pLbl').textContent = w ? 'אתרים שיהיו פתוחים · שורה לכל אתר' : 'אתרים לחסימה · שורה לכל אתר'; $('#pBL').hidden = w; $('#pHint').hidden = !w; $('#pGr').hidden = !w || !CAT.groups.length; };
   document.querySelectorAll('input[name=pMode]').forEach(x => { x.onchange = sync; }); sync();
   box.onchange = e => { if (e.target.matches('.pa')) e.target.closest('.ptime').querySelector('.pt-h').hidden = e.target.checked; };
   box.onclick = e => { const b = e.target.closest('.pdel'); if (b) b.closest('.ptime').remove(); };
@@ -895,7 +956,7 @@ function openProfileEditor(kit, id) {
   $('#pSave').onclick = async () => {
     const times = [...box.querySelectorAll('.ptime')].map(r => ({ days: [...r.querySelectorAll('.days input:checked')].map(x => +x.value), allDay: r.querySelector('.pa').checked, from: r.querySelector('.pf').value || '00:00', to: r.querySelector('.pt').value || '00:00' }));
     if (times.some(t => !t.days.length)) return toast('בחרו לפחות יום אחד בכל זמן');
-    const raw = $('#pSites').value.trim(), o = { ...p, name: $('#pName').value.trim() || 'פרופיל', mode: mode(), sites: parseTargets(raw), times };
+    const raw = $('#pSites').value.trim(), o = { ...p, name: $('#pName').value.trim() || 'פרופיל', mode: mode(), sites: parseTargets(raw), times, groups: mode() === 'white' ? [...document.querySelectorAll('#pGr input:checked')].map(x => x.value) : [] };
     ['useBlocklist', 'img', 'imgAll', 'words', 'stores'].forEach(k => { o[k] = $('#p_' + k).checked; });
     if (o.mode === 'white') o.useBlocklist = false;
     if (raw && !o.sites.length) return toast('כתובות האתרים אינן תקינות. דוגמה: example.com');
@@ -1130,6 +1191,13 @@ const ACT = {
     if (!strictOn() && !confirm(`למחוק את החסימה "${r.name}"?`)) return;
     S.rules = S.rules.filter(x => x !== r); delete S.locState[r.id]; save(); render(); toast('החסימה נמחקה');
   },
+  showGroup: el => { openGroup = openGroup === el.dataset.id ? '' : el.dataset.id; render(); },
+  pToggle: async () => {
+    const P = S.personal;
+    if (P.on) { if (!(await guard('כיבוי האזור האישי'))) return; P.on = false; }
+    else { if (!personalSites().length) return toast('בחרו קודם קבוצה אחת לפחות'); P.on = true; }
+    save(); render(); toast(P.on ? 'מעכשיו פתוחים רק האתרים שבחרתם' : 'כל האתרים פתוחים');
+  },
   newProfile: el => openProfileEditor(el.dataset.kit),
   editProfile: el => openProfileEditor(null, el.dataset.id),
   delProfile: async el => {
@@ -1148,8 +1216,10 @@ const ACT = {
     const l = el.dataset.l, inp = $('#add-' + l), items = l === 'words' ? inp.value.split(/[,\n]/).map(x => x.trim().replace(/\s+/g, ' ')).filter(x => x.length >= 2) : parseTargets(inp.value);
     if (!items.length) return toast(l === 'words' ? 'הקלידו מילה של שתי אותיות לפחות' : 'הזינו כתובת אתר תקינה, למשל example.com');
     if (l === 'allow' && !(await guard('הוספה לרשימת ההיתר'))) return;
+    if (l === 'personal' && S.personal.on && !(await guard('פתיחת אתר נוסף'))) return;
     if (l === 'nofilter' && !(await guard('הוספת אתר ללא סינון תמונות'))) return;
-    S.lists[l] = [...new Set([...S.lists[l], ...items])]; save(); render();
+    if (l === 'personal') S.personal.sites = [...new Set([...S.personal.sites, ...items])]; else S.lists[l] = [...new Set([...S.lists[l], ...items])];
+    save(); render();
     setTimeout(() => $('#add-' + l)?.focus(), 30);
   },
   listDel: async el => {
@@ -1157,7 +1227,8 @@ const ACT = {
     if (l === 'block' && !(await guard('הסרה מרשימת החסימה'))) return;
     if (l === 'banned' && !(await guard('הסרת אתר לא מאושר'))) return;
     if (l === 'words' && !(await guard('הסרת מילה מהסינון'))) return;
-    S.lists[l] = S.lists[l].filter(x => x !== el.dataset.v); save(); render();
+    if (l === 'personal') S.personal.sites = S.personal.sites.filter(x => x !== el.dataset.v); else S.lists[l] = S.lists[l].filter(x => x !== el.dataset.v);
+    save(); render();
   },
   strictOn: () => {
     const st = S.strict;
@@ -1216,6 +1287,26 @@ const CHG = {
     save(); updateTimerUI(true);
   },
   autoBreak: el => { S.settings.autoBreak = el.checked; save(); },
+  pName: el => { S.personal.name = el.value.trim(); save(); },
+  pJob: async el => {
+    const j = CAT.jobs.find(x => x.id === el.value);
+    if (j && S.personal.on && !(await guard('פתיחת קבוצות נוספות'))) { el.value = S.personal.job; return; }
+    S.personal.job = el.value; if (j) S.personal.groups = [...new Set([...S.personal.groups, ...j.groups])]; save(); render(); if (j) toast('הקבוצות המתאימות נדלקו');
+  },
+  pGroup: async el => {
+    const P = S.personal, id = el.dataset.id, g = CAT.groups.find(x => x.id === id);
+    if (el.checked && P.on && !(await guard('פתיחת קבוצה נוספת'))) { el.checked = false; return; }
+    P.groups = el.checked ? [...new Set([...P.groups, id])] : P.groups.filter(x => x !== id);
+    if (el.checked) P.off = P.off.filter(x => !g.sites.includes(x)); save(); render();
+  },
+  pSite: async el => {
+    const P = S.personal, id = el.dataset.g, g = CAT.groups.find(x => x.id === id), was = P.groups.includes(id);
+    if (el.checked && P.on && !(await guard('פתיחת אתר נוסף'))) { el.checked = false; return; }
+    if (el.checked && !was) { P.groups.push(id); P.off = [...new Set([...P.off, ...g.sites])]; } // סימון אתר אחד בקבוצה כבויה פותח רק אותו
+    P.off = el.checked ? P.off.filter(x => x !== el.value) : [...new Set([...P.off, el.value])];
+    if (g.sites.every(x => P.off.includes(x))) { P.groups = P.groups.filter(x => x !== id); P.off = P.off.filter(x => !g.sites.includes(x)); }
+    save(); render();
+  },
   profileToggle: async el => {
     const p = S.profiles.find(x => x.id === el.dataset.id);
     if (!el.checked && !(await guard('כיבוי פרופיל'))) { el.checked = true; return; }
@@ -1247,7 +1338,7 @@ document.addEventListener('change', e => {
   if (el.name === 'aDays') { S.alarm.days = [...document.querySelectorAll('input[name=aDays]:checked')].map(x => +x.value); save(); setNextAlarm(); return; }
   const f = CHG[el.dataset.chg]; if (f) f(el);
 });
-document.addEventListener('input', e => { if (e.target.dataset.chg === 'volume') CHG.volume(e.target); });
+document.addEventListener('input', e => { if (e.target.dataset.find) { catFind = e.target.value; $('#catHits').innerHTML = findResults(); return; } if (e.target.dataset.chg === 'volume') CHG.volume(e.target); });
 
 /* ---------------- main loop ---------------- */
 let ticks = 0, lastDay = dayKey();
@@ -1273,7 +1364,8 @@ const TOPICS = {
   ask: ['שאלה או עזרה', 'שלום, יש לי שאלה על מגן זמן.', false],
   bug: ['משהו לא עובד', 'שלום, יש לי תקלה במגן זמן.', false],
   open: ['אתר שנחסם בטעות', 'שלום, האתר הזה נחסם במגן זמן ולדעתי הוא תקין.', true],
-  leak: ['משהו שלא סונן', 'שלום, במקום הזה מגן זמן לא סינן תוכן שצריך לסנן.', true]
+  leak: ['משהו שלא סונן', 'שלום, במקום הזה מגן זמן לא סינן תוכן שצריך לסנן.', true],
+  add: ['להוסיף אתר למאגר', 'שלום, אשמח שתוסיף את האתר הזה למאגר של מגן זמן.', true]
 };
 function openContact(topic = 'ask') {
   openModal(`<div id="cForm"><div class="card-head"><span class="tile lg green">${ic('chat')}</span><div><div class="eyebrow">שאלות, תקלות ודיווחים</div><h2 style="margin:0">פנייה למנהל המערכת</h2></div></div>
