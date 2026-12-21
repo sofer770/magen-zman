@@ -383,3 +383,14 @@ code,.kbd{direction:ltr;display:inline-block;background:var(--line-2);border-rad
 .gcheck{display:flex;gap:10px;align-items:flex-start;text-align:right;margin:10px 0;cursor:pointer}.gcheck input{width:auto;margin-top:5px}.glink{border:0;background:none;padding:0;color:var(--blue-500);text-decoration:underline;cursor:pointer}
 .gpriv{text-align:right;font-size:.92rem;line-height:1.75;background:var(--blue-50);border-radius:12px;padding:14px;margin:8px 0}
 .utable{border-collapse:collapse;width:100%;font-size:.92rem}.utable th,.utable td{padding:8px 10px;border-bottom:1px solid var(--line-2);text-align:right;white-space:nowrap}
+
+/* ---------- מדריכים ---------- */
+#gbQ{font-size:1.05rem;padding:14px 16px}
+.gb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-top:4px}#gbBody>.gb-grid:first-child{margin-top:18px}
+.gb-item{display:flex;align-items:flex-start;gap:12px;text-align:right;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;color:inherit;width:100%}.gb-item:hover{border-color:var(--blue-500)}
+.gb-item b,.gb-item small{display:block}.gb-item b{font-weight:600}.gb-item small{color:var(--text-2);font-size:.88rem;line-height:1.5}.gb-item .tile{flex:none}
+.gb-back{margin-bottom:12px}.gb-one{max-width:760px;font-size:1.08rem;line-height:1.75;padding:26px}.gb-head{display:flex;align-items:center;gap:14px}.gb-head h1{margin:0}.gb-d{color:var(--text-2);margin:12px 0 18px}
+.gb-one .steps li{margin-bottom:10px;color:var(--text)}.gb-do{margin-top:20px}.gb-next{max-width:760px;margin-top:14px;align-items:center}
+.gb-q{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--blue-500);font-size:.95rem;font-weight:700;cursor:pointer;vertical-align:middle;padding:0;line-height:1}.gb-q:hover{background:var(--blue-100)}
+@keyframes gbPulse{0%,100%{box-shadow:0 0 0 0 rgba(240,138,36,0)}50%{box-shadow:0 0 0 7px rgba(240,138,36,.38)}}
+.gb-pulse{outline:3px solid var(--orange-500);outline-offset:3px;border-radius:12px;animation:gbPulse 1.05s 4}

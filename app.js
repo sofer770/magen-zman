@@ -90,7 +90,7 @@ const QUOTES = [
   'עבודה עמוקה היא כוח-על בעולם מלא הסחות דעת.'
 ];
 
-const APP_V = '17'; // להעלות יחד עם המספר ב-index.html בכל עדכון
+const APP_V = '18'; // להעלות יחד עם המספר ב-index.html בכל עדכון
 
 /* ---------------- state ---------------- */
 function defaults() {
@@ -1137,6 +1137,8 @@ views.settings = () => {
   <p style="text-align:center;margin:26px 0 0"><a href="#" data-act="adminIn" class="small">כניסת מנהל</a></p>`;
 };
 
+views.guides = () => GuideBook.view();
+
 let ffReady = null;
 function showFirefoxLink() { // הקישור מופיע רק כשקובץ פיירפוקס החתום הועלה לאתר
   ffReady ||= fetch('magen-firefox.xpi', { method: 'HEAD' }).then(r => r.ok, () => false);
@@ -1147,6 +1149,7 @@ function render() {
   const shut = LOCKED_VIEWS.includes(current) && locked();
   if (S.lock) LOCKED_VIEWS.forEach(v => { if (v !== current) $('#view-' + v).innerHTML = ''; });
   $('#view-' + current).innerHTML = shut ? lockScreen() : (LOCKED_VIEWS.includes(current) && S.lock ? `<div class="lockbar">${ic('lock')}<span>האזור פתוח לכם עד ${new Date(unlockedUntil).toTimeString().slice(0, 5)}, ואז יינעל לבד.</span><button class="btn btn-sm btn-primary" data-act="lockNow">נעילה עכשיו</button></div>` : '') + views[current]();
+  GuideBook.mark(current);
   if (shut) return void setTimeout(() => $('#lockPass')?.focus(), 50);
   if (current === 'timer') updateTimerUI(true);
   const len = $('#sLen'); if (len) len.oninput = () => { $('#sLenV').textContent = len.value; };
@@ -1161,11 +1164,12 @@ function go(v) {
   if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
 }
 document.querySelectorAll('#nav button').forEach(b => { b.innerHTML = ic(b.dataset.icon) + `<span>${b.textContent}</span>`; });
-$('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view); });
+$('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) { if (b.dataset.view === 'guides') GuideBook.id = GuideBook.q = ''; go(b.dataset.view); } });
 $('#alarmBell').innerHTML = ic('alarm');
 
 /* ---------------- actions ---------------- */
 const ACT = {
+  ...GuideBook.acts,
   go: el => go(el.dataset.v),
   install: doInstall,
   askNotify,
@@ -1541,7 +1545,7 @@ if (focusBlocking() && S.settings.sound !== 'none') {
   // browsers need a user gesture before playing audio
   document.addEventListener('pointerdown', () => { if (focusBlocking() && Sound.current === 'none') Sound.play(S.settings.sound); }, { once: true });
 }
-go(views[location.hash.slice(1)] ? location.hash.slice(1) : 'home');
+go(GuideBook.start() ? 'guides' : views[location.hash.slice(1)] ? location.hash.slice(1) : 'home');
 setInterval(tick, 1000);
 setTimeout(() => { syncExt(); checkLocation(); }, 400);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); syncExt(); } });

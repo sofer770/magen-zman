@@ -21,7 +21,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
   <aside class="sidebar">
@@ -43,6 +43,7 @@
       <button class="more-only" data-view="alarm" data-icon="alarm">שעון מעורר</button>
       <button class="more-only" data-view="stats" data-icon="chart">זמן מסך</button>
       <button class="more-only" data-view="settings" data-icon="sliders">הגדרות</button>
+      <button class="more-only" data-view="guides" data-icon="info">מדריכים</button>
       <button class="more-only" data-act="contact" data-icon="chat">פנייה למנהל</button>
       <button id="navMore" data-act="navMore" data-icon="more">עוד</button>
     </nav>
@@ -63,6 +64,7 @@
     <section id="view-alarm" class="view"></section>
     <section id="view-stats" class="view"></section>
     <section id="view-settings" class="view"></section>
+    <section id="view-guides" class="view"></section>
     <style>
       .credit{display:flex!important;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;width:100%;text-align:center!important;font-weight:700!important;font-size:1.05rem;line-height:1.8;margin:40px auto 10px;padding-top:20px;border-top:1px solid rgba(15,52,112,.12);color:#0f3470}
       .credit a{color:#cf6419!important;text-decoration:none;font-weight:700}
@@ -97,8 +99,9 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <script src="config.js?v=17"></script>
-  <script src="app.js?v=17"></script>
-  <script src="account.js?v=17"></script>
+  <script src="config.js?v=18"></script>
+  <script src="guides.js?v=18"></script>
+  <script src="app.js?v=18"></script>
+  <script src="account.js?v=18"></script>
 </body>
 </html>
