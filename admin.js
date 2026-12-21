@@ -8,9 +8,9 @@ const Admin = {
     try { r = await fetch('https://api.github.com/repos/' + this.repo + path, { ...opt, cache: 'no-store', headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + this.token, 'X-GitHub-Api-Version': '2022-11-28' } }); }
     catch (e) { throw Error('אין חיבור ל-GitHub. בדקו את האינטרנט ונסו שוב.'); }
     if (r.ok) return r.json();
-    if (r.status === 401) throw Error('המפתח שגוי או שפג תוקפו.');
+    if (r.status === 401) throw Error('הבעיה היא במפתח, לא בסיסמה: GitHub לא מזהה אותו. העתיקו אותו שוב במלואו, או צרו מפתח חדש.');
     if (r.status === 409 || r.status === 422) throw Error('המאגר השתנה בינתיים במקום אחר. לחצו "טעינה מחדש" ונסו שוב.');
-    if (r.status === 403 || r.status === 404) throw Error('למפתח הזה אין הרשאה לשנות את המאגר.');
+    if (r.status === 403 || r.status === 404) throw Error('הסיסמה בסדר, אבל למפתח חסרה הרשאה. ב-GitHub צריך לבחור את magen-zman, ולתת ל-Contents הרשאת Read and write.');
     throw Error('GitHub החזיר שגיאה (' + r.status + '). נסו שוב בעוד רגע.');
   },
   /* ---- סיסמה ---- */
@@ -25,6 +25,12 @@ const Admin = {
     const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.cipher(pass, salt), new TextEncoder().encode(this.token));
     localStorage.setItem(this.KEY, JSON.stringify({ salt: [...salt], iv: [...iv], box: [...new Uint8Array(box)] }));
   },
+  findKey(t) { return (String(t).match(/github_pat_[A-Za-z0-9_]{20,}|gh[a-z]_[A-Za-z0-9]{20,}/) || [])[0] || ''; }, // גם אם הועתקו איתו רווחים או תווים נסתרים
+  keyMsg() {
+    const v = $('#aKey').value, el = $('#aKeyMsg'), ok = !!this.findKey(v);
+    el.textContent = !v ? '' : ok ? '✓ זה נראה כמו מפתח תקין' : 'זה לא מפתח של GitHub. מפתח מתחיל ב-github_pat_';
+    el.style.color = ok ? 'var(--green)' : 'var(--red)'; return ok;
+  },
   async enter(pass) {
     if (Date.now() < this.wait) throw Error('יותר מדי ניסיונות. נסו שוב בעוד דקה.');
     const v = this.vault(); let token;
@@ -36,7 +42,7 @@ const Admin = {
     this.token = token.trim();
     try {
       const repo = await this.api('');
-      if (!repo.permissions?.push) throw Error('למפתח הזה אין הרשאה לשנות את המאגר.');
+      if (!repo.permissions?.push) throw Error('הבעיה היא במפתח, לא בסיסמה: הוא לא שייך לחשבון של בעל המאגר.');
       await this.load();
     } catch (e) { this.token = ''; this.data = null; throw e; }
   },
@@ -60,12 +66,12 @@ const Admin = {
   },
   view() {
     if (!this.data) {
-      const setup = this.first || !this.vault(), pw = (id, l) => `<label class="field">${l}<input type="text" id="${id}" class="pw" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`;
+      const setup = this.first || !this.vault(), pw = passField;
       const err = '<p class="small" id="aErr" style="color:var(--red);min-height:1.5em;margin:8px 0"></p>';
       return setup ? `<div class="card lockcard" style="max-width:560px"><span class="tile lg orange">${ic('lock')}</span><h2>כניסת מנהל - הגדרה ראשונה</h2>
         <p class="muted">עושים את זה פעם אחת במחשב הזה. אחר כך נכנסים רק עם הסיסמה.</p>
         <form id="aSetup" style="text-align:right">
-          <h3>1. מפתח GitHub</h3><p class="small muted">הוא מוכיח שאתם הבעלים, וכך אף אחד אחר לא יכול להגדיר כאן סיסמה ולשנות את המאגר.</p>${pw('aKey', 'הדביקו כאן את המפתח')}
+          <h3>1. מפתח GitHub</h3><p class="small muted">הוא מוכיח שאתם הבעלים, וכך אף אחד אחר לא יכול להגדיר כאן סיסמה ולשנות את המאגר.</p>${pw('aKey', 'הדביקו כאן את המפתח')}<p class="small" id="aKeyMsg" style="margin:-6px 0 10px;min-height:1.4em"></p>
           <details style="margin:-4px 0 18px"><summary style="cursor:pointer;font-weight:600;color:var(--blue-500)">איך יוצרים מפתח?</summary><ol class="steps" style="margin-top:12px">
             <li><span>היכנסו ל-<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">עמוד יצירת המפתח ב-GitHub</a>.</span></li>
             <li><span>ב-<b dir="ltr">Token name</b> כתבו: <span dir="ltr">magen-zman</span>.</span></li>
@@ -134,9 +140,11 @@ const Admin = {
         const say = t => { if ($('#aErr')) $('#aErr').textContent = t; }, p = f === 'aSetup' ? $('#aP1').value.trim() : $('#aPass').value.trim();
         if (f === 'aSetup' && p.length < 6) return say('הסיסמה קצרה מדי.');
         if (f === 'aSetup' && p !== $('#aP2').value.trim()) return say('שתי הסיסמאות אינן זהות.');
+        if (f === 'aSetup' && !this.findKey($('#aKey').value)) { this.keyMsg(); return say('הסיסמה בסדר. חסר המפתח: הדביקו בשדה הראשון את המפתח מ-GitHub, שמתחיל ב-github_pat_'); }
         say('בודק...');
-        try { if (f === 'aSetup') await this.setup($('#aKey').value, p); else await this.enter(p); this.first = false; this.nav(); render(); } catch (x) { say(x.message); if ($('#aPass')) $('#aPass').value = ''; }
+        try { if (f === 'aSetup') await this.setup(this.findKey($('#aKey').value), p); else await this.enter(p); this.first = false; this.nav(); render(); } catch (x) { say(x.message); if ($('#aPass')) $('#aPass').value = ''; }
       });
+      document.addEventListener('input', e => { if (e.target.id === 'aKey') this.keyMsg(); });
       document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aSite') ACT.aAdd(); });
       addEventListener('beforeunload', e => { if (this.dirty()) e.preventDefault(); });
     }

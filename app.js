@@ -51,6 +51,7 @@ const ICONS = {
   wave: '<path d="M2.5 12h2.5l2-5 3 10 3-8 2.5 6 1.5-3h4.5"/>',
   noise: '<path d="M2.5 12h2l1.5-2 1.5 5 1.5-8 1.5 9 1.5-6 1.5 4 1.5-3 1.5 2 1.5-1h2"/>',
   mute: '<path d="M11 5.5 6.5 9H3.5v6h3l4.5 3.5zM16 9.5l5 5M21 9.5l-5 5"/>',
+  eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   eyeOff: '<path d="M3 3l18 18M10.6 6.1c.5-.1.9-.1 1.4-.1 5.5 0 9.5 6 9.5 6a16 16 0 0 1-2.9 3.5M6.6 6.6C4 8.3 2.5 12 2.5 12s4 6 9.5 6c1.6 0 3-.4 4.2-1"/>',
   cart: '<circle cx="9" cy="19.5" r="1.3"/><circle cx="17.5" cy="19.5" r="1.3"/><path d="M2.5 3.5h2.8l2.4 12h11l2-8H6.3"/>',
   keypad: '<rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M9 7.5h.01M12 7.5h.01M15 7.5h.01M9 11.5h.01M12 11.5h.01M15 11.5h.01M12 15.5h.01"/>',
@@ -89,7 +90,7 @@ const QUOTES = [
   'עבודה עמוקה היא כוח-על בעולם מלא הסחות דעת.'
 ];
 
-const APP_V = '14'; // להעלות יחד עם המספר ב-index.html בכל עדכון
+const APP_V = '15'; // להעלות יחד עם המספר ב-index.html בכל עדכון
 
 /* ---------------- state ---------------- */
 function defaults() {
@@ -208,7 +209,7 @@ async function tryPass(p) { // מחזיר טקסט שגיאה, או ריק אם 
   if (++lockFails >= 5) { lockFails = 0; lockWait = Date.now() + 60000; }
   return 'הסיסמה שגויה.';
 }
-const passField = (id, label) => `<label class="field">${label}<input type="text" id="${id}" class="pw" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`;
+const passField = (id, label) => `<label class="field">${label}<span class="pwbox"><input type="text" id="${id}" class="pw" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="pweye" data-act="eye" title="הצגת הסיסמה" aria-label="הצגת הסיסמה">${ic('eye')}</button></span></label>`;
 const lockScreen = () => `<div class="card lockcard"><span class="tile lg orange">${ic('lock')}</span><h2>האזור הזה מוגן בסיסמה</h2>
   <p class="muted">רק מי שיודע את סיסמת ההורה יכול לראות ולשנות את החסימות.</p>
   <form id="lockForm">${passField('lockPass', 'סיסמה')}<p class="small" id="lockErr" style="color:var(--red);min-height:1.5em"></p><button class="btn btn-primary btn-lg" style="width:100%;justify-content:center">כניסה</button></form>
@@ -1521,6 +1522,10 @@ Guide.boot();
 /* ---------------- כניסת מנהל: הקישור בתחתית ההגדרות ---------------- */
 let adminLoad = null;
 const loadAdmin = () => adminLoad ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'admin.js?v=' + APP_V; s.onload = () => ok(Admin.start()); s.onerror = () => { adminLoad = null; no(); }; document.body.append(s); });
+ACT.eye = b => { // עין: הצגה והסתרה של מה שהוקלד
+  const i = b.previousElementSibling, show = i.classList.toggle('pwshow'), t = show ? 'הסתרת הסיסמה' : 'הצגת הסיסמה';
+  b.innerHTML = ic(show ? 'eyeOff' : 'eye'); b.title = t; b.setAttribute('aria-label', t); i.focus();
+};
 ACT.adminIn = () => loadAdmin().then(() => go('admin'), () => toast('מסך המנהל לא נטען. בדקו את האינטרנט'));
 
 /* ---------------- boot ---------------- */

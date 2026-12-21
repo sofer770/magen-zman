@@ -371,3 +371,7 @@ code,.kbd{direction:ltr;display:inline-block;background:var(--line-2);border-rad
 .abar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 16px;margin-bottom:16px;box-shadow:var(--sh-1)}.abar span:first-child{flex:1}.abar.on{border-color:var(--orange-500);background:var(--orange-100);font-weight:600}
 .btn:disabled{opacity:.45;cursor:default}
 .agroup{margin-bottom:12px;padding:16px 18px}.ajob{border-bottom:1px solid var(--line-2);padding:10px 0}.ajob summary{cursor:pointer}
+
+/* ---------- עין בשדות סיסמה ---------- */
+.pwbox{position:relative;display:block}.pwbox input{padding-left:48px}.pw.pwshow{-webkit-text-security:none}
+.pweye{position:absolute;left:4px;bottom:0;height:44px;width:42px;border:0;background:none;color:var(--text-2);cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:10px}.pweye:hover{color:var(--navy-700)}
