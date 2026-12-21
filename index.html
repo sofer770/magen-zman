@@ -42,6 +42,7 @@
       <button data-view="alarm" data-icon="alarm">שעון מעורר</button>
       <button data-view="stats" data-icon="chart">זמן מסך</button>
       <button data-view="settings" data-icon="sliders">הגדרות</button>
+      <button data-act="contact" data-icon="chat">פנייה למנהל</button>
     </nav>
     <div class="side-foot">
       <button id="installBtn" class="btn btn-accent install-btn" hidden></button>
@@ -70,21 +71,11 @@
       <span class="sep">|</span>
       <span>"המרכז לבריאות טבעית" &copy;</span>
       <span class="sep">|</span>
-      <span><a href="#" id="creditPhone">054-2135831</a> - <a href="https://el-habriut.co.il" target="_blank" rel="noopener">https://el-habriut.co.il</a></span>
+      <span><a href="#" id="creditPhone" data-act="contact">054-2135831</a> - <a href="https://el-habriut.co.il" target="_blank" rel="noopener">https://el-habriut.co.il</a></span>
     </footer>
   </main>
 
-  <dialog id="contactDlg" class="contact-dlg">
-    <h3>יצירת קשר עם יאיר גלעדי</h3>
-    <a class="contact-btn call" href="tel:+972542135831">📞 התקשרות בטלפון</a>
-    <a class="contact-btn wa" href="https://wa.me/972542135831" target="_blank" rel="noopener">💬 הודעה בוואטסאפ</a>
-    <button class="contact-close" id="contactClose">סגירה</button>
-  </dialog>
-  <script>
-    document.getElementById('creditPhone').onclick = e => { e.preventDefault(); document.getElementById('contactDlg').showModal(); };
-    document.getElementById('contactClose').onclick = () => document.getElementById('contactDlg').close();
-    document.getElementById('contactDlg').onclick = e => { if (e.target.id === 'contactDlg') e.target.close(); };
-  </script>
+  <button class="wa-fab" id="waFab" data-act="contact" data-icon="chat" title="פנייה למנהל המערכת בוואטסאפ או בטלפון"><span>וואטסאפ</span></button>
 
   <div id="modal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true">

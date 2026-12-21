@@ -35,6 +35,7 @@ const ICONS = {
   download: '<path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M5 20.5h14"/>',
   upload: '<path d="M12 20.5v-11M7.5 14 12 9.5l4.5 4.5M5 3.5h14"/>',
   bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9M10 20.5a2 2 0 0 0 4 0"/>',
+  chat: '<path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 17h-8l-5 4v-4H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 5z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>',
   puzzle: '<path d="M9 4.5a2 2 0 1 1 4 0V6h4a1 1 0 0 1 1 1v4h-1.5a2 2 0 1 0 0 4H18v4a1 1 0 0 1-1 1h-4v-1.5a2 2 0 1 0-4 0V20H5a1 1 0 0 1-1-1v-4h1.5a2 2 0 1 0 0-4H4V7a1 1 0 0 1 1-1h4z"/>',
   ban: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -441,7 +442,7 @@ function checkLocation() {
 }
 
 /* ---------------- browser-extension bridge ---------------- */
-let extConnected = false, extFilter = false;
+let extConnected = false, extFilter = false, extVer = '';
 function syncExt() {
   const payload = {
     rules: S.rules, profiles: S.profiles, lists: S.lists,
@@ -459,7 +460,7 @@ function updatePill() {
 }
 window.addEventListener('message', e => {
   if (e.source !== window || !e.data || e.data.source !== 'magen-ext') return;
-  const first = !extConnected; extConnected = true; extFilter = e.data.filter >= 4; // גרסה 4: כולל גם פרופילים
+  const first = !extConnected; extConnected = true; extVer = e.data.ver || extVer; extFilter = e.data.filter >= 4; // גרסה 4: כולל גם פרופילים
   updatePill();
   if (e.data.web) localStorage.setItem(WEBKEY, JSON.stringify(e.data.web));
   if (first) syncExt();
@@ -1013,6 +1014,7 @@ function go(v) {
   render(); window.scrollTo(0, 0);
   if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
 }
+$('#waFab').insertAdjacentHTML('afterbegin', ic('chat'));
 document.querySelectorAll('#nav button').forEach(b => { b.innerHTML = ic(b.dataset.icon) + `<span>${b.textContent}</span>`; });
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view); });
 $('#alarmBell').innerHTML = ic('alarm');
@@ -1186,6 +1188,34 @@ function tick() {
   if (ticks % 180 === 0) checkLocation();
 }
 
+/* ---------------- פניות למנהל המערכת ---------------- */
+const ADMIN = { wa: '972542135831', show: '054-2135831' };
+const TOPICS = {
+  ask: ['שאלה או עזרה', 'שלום, יש לי שאלה על מגן זמן.', false],
+  bug: ['משהו לא עובד', 'שלום, יש לי תקלה במגן זמן.', false],
+  open: ['אתר שנחסם בטעות', 'שלום, האתר הזה נחסם במגן זמן ולדעתי הוא תקין.', true],
+  leak: ['משהו שלא סונן', 'שלום, במקום הזה מגן זמן לא סינן תוכן שצריך לסנן.', true]
+};
+function openContact(topic = 'ask') {
+  openModal(`<div id="cForm"><div class="card-head"><span class="tile lg green">${ic('chat')}</span><div><div class="eyebrow">שאלות, תקלות ודיווחים</div><h2 style="margin:0">פנייה למנהל המערכת</h2></div></div>
+    <p class="small muted">יאיר גלעדי, "המרכז לבריאות טבעית"</p>
+    <div class="ctopics">${Object.entries(TOPICS).map(([k, t]) => `<label><input type="radio" name="cTopic" value="${k}" ${k === topic ? 'checked' : ''}>${t[0]}</label>`).join('')}</div>
+    <label class="field" id="cSiteBox">כתובת האתר<input type="text" class="ltr" id="cSite" placeholder="example.com"></label>
+    <label class="field">מה תרצו לכתוב? (לא חובה)<textarea id="cText" placeholder="כתבו כאן במילים שלכם"></textarea></label>
+    <a class="btn btn-wa btn-lg" id="cSend" target="_blank" rel="noopener" style="width:100%;justify-content:center">${ic('chat')}המשך לוואטסאפ</a>
+    <p class="hint" style="margin-top:8px">וואטסאפ ייפתח עם ההודעה מוכנה. היא תישלח רק כשתלחצו שם על "שליחה". להודעה מצורפים סוג הדפדפן וגרסת מגן זמן, כדי שנוכל לעזור.</p>
+    <div class="cphone"><span>מעדיפים לדבר?</span><b>${ADMIN.show}</b><a class="btn btn-sm btn-primary" href="tel:+${ADMIN.wa}">חיוג</a><button class="btn btn-sm" id="cCopy">העתקת המספר</button></div></div>`);
+  const B = { chrome: 'Chrome', edge: 'Edge', opera: 'Opera', brave: 'Brave', firefox: 'Firefox', safari: 'Safari' };
+  const sync = () => {
+    const t = TOPICS[document.querySelector('input[name=cTopic]:checked').value], site = $('#cSite').value.trim(), text = $('#cText').value.trim(), e = Guide.env();
+    $('#cSiteBox').hidden = !t[2];
+    const msg = [t[1], t[2] && site && 'האתר: ' + site, text, `(${e.mobile ? 'טלפון/טאבלט' : 'מחשב'}, ${B[e.b]}, תוסף: ${extConnected ? 'מחובר ' + extVer : 'לא מחובר'})`].filter(Boolean).join('\n');
+    $('#cSend').href = `https://wa.me/${ADMIN.wa}?text=${encodeURIComponent(msg)}`;
+  };
+  $('#cForm').oninput = sync; sync();
+  $('#cCopy').onclick = () => { ACT.guideCopy({ dataset: { v: ADMIN.show }, set textContent(v) { $('#cCopy').textContent = v; } }); };
+}
+
 /* ---------------- מדריך התקנה בשפה פשוטה ---------------- */
 const Guide = {
   step: 0,
@@ -1274,7 +1304,7 @@ const Guide = {
         <li><span>האם המתג הקטן ליד "מגן זמן" דלוק?</span></li>
         <li><span>הופיעה הודעת שגיאה כשבחרתם תיקייה? אם רואים בתוך התיקייה עוד תיקייה בשם <b dir="ltr">magen-extension</b>, בחרו את הפנימית.</span></li>
         <li><span>האם עשיתם "חילוץ הכל"? אם לא, חזרו לשלב 2.</span></li></ol>
-        <p>עדיין לא מצליחים? <a href="tel:+972542135831">התקשרו: <span dir="ltr">054-2135831</span></a> או <a href="https://wa.me/972542135831" target="_blank" rel="noopener">שלחו הודעה בוואטסאפ</a>.</p>`,
+        <p>עדיין לא מצליחים? <a href="#" data-act="contact" data-topic="bug"><b>פנו למנהל בוואטסאפ או בטלפון</b></a>, <span dir="ltr">054-2135831</span>.</p>`,
       `<button class="btn btn-primary btn-lg" data-act="guideCheck">בדיקה חוזרת</button><button class="btn" data-act="guideStep" data-v="${extConnected ? 3 : 4}">חזרה לשלב ${extConnected ? 4 : 5}</button><button class="btn btn-quiet" data-act="guideStep" data-v="1">חזרה לשלב 2</button>`);
   },
   boot() {
@@ -1290,6 +1320,7 @@ const Guide = {
   }
 };
 Object.assign(ACT, {
+  contact: el => openContact(el.dataset.topic),
   guideOpen: () => Guide.open(extConnected && !extFilter),
   guideStep: el => Guide.show(+el.dataset.v),
   guideClose: () => closeModal(),
