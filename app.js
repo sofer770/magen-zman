@@ -89,9 +89,9 @@ const QUOTES = [
 /* ---------------- state ---------------- */
 function defaults() {
   return {
-    settings: { work: 25, short: 5, long: 15, cycles: 4, autoBreak: true, sound: 'rain', volume: 0.5, blockAdult: true, blockStores: false, imgFilter: false, imgFilterAll: false, imgVideo: true, imgVideoBlock: false, imgPdf: true, notify: true },
+    settings: { work: 25, short: 5, long: 15, cycles: 4, autoBreak: true, sound: 'rain', volume: 0.5, blockAdult: true, blockStores: false, imgFilter: false, imgFilterAll: false, imgVideo: true, imgVideoBlock: false, imgPdf: true, txtFilter: true, txtSearch: 'hide', notify: true },
     rules: [],
-    lists: { block: ['facebook.com', 'instagram.com', 'tiktok.com', 'youtube.com', 'x.com'], allow: [], nofilter: [] },
+    lists: { block: ['facebook.com', 'instagram.com', 'tiktok.com', 'youtube.com', 'x.com'], allow: [], nofilter: [], banned: [], words: [] },
     strict: { enabled: false, method: 'pin', pin: '', until: '', textLen: 40 },
     alarm: { enabled: false, time: '07:00', days: [0, 1, 2, 3, 4, 5, 6], challenge: 'math', problems: 3, level: 2, lastFired: '' },
     focus: { running: false, paused: false, phase: 'work', endsAt: 0, remaining: 25 * 60, cycle: 0, startedAt: 0 },
@@ -433,7 +433,7 @@ let extConnected = false, extFilter = false;
 function syncExt() {
   const payload = {
     rules: S.rules, lists: S.lists,
-    settings: { blockAdult: true, blockStores: S.settings.blockStores, imgFilter: S.settings.imgFilter, imgFilterAll: S.settings.imgFilterAll, imgVideo: S.settings.imgVideo, imgVideoBlock: S.settings.imgVideoBlock, imgPdf: S.settings.imgPdf },
+    settings: { blockAdult: true, blockStores: S.settings.blockStores, imgFilter: S.settings.imgFilter, imgFilterAll: S.settings.imgFilterAll, imgVideo: S.settings.imgVideo, imgVideoBlock: S.settings.imgVideoBlock, imgPdf: S.settings.imgPdf, txtFilter: S.settings.txtFilter, txtSearch: S.settings.txtSearch },
     focus: { active: focusBlocking(), until: S.focus.endsAt },
     focusToday: focusMinutesOn(dayKey()), focusDay: dayKey(),
     locState: S.locState, strict: strictOn(), at: Date.now()
@@ -447,7 +447,7 @@ function updatePill() {
 }
 window.addEventListener('message', e => {
   if (e.source !== window || !e.data || e.data.source !== 'magen-ext') return;
-  const first = !extConnected; extConnected = true; extFilter = e.data.filter >= 2; // גרסה 2: כולל סרטונים ו-PDF
+  const first = !extConnected; extConnected = true; extFilter = e.data.filter >= 3; // גרסה 3: כולל גם מלל ותוצאות חיפוש
   updatePill();
   if (e.data.web) localStorage.setItem(WEBKEY, JSON.stringify(e.data.web));
   if (first) syncExt();
@@ -768,12 +768,24 @@ views.lists = () => `
     <div class="rule"><span class="tile orange">${ic('cart')}</span><div class="rbody"><h3>חסימת רכישות באפליקציות ומשחקים</h3><p class="small muted" style="margin:0">חוסם חנויות אפליקציות ומשחקים ברשת: Google Play, App Store, Microsoft Store, Steam ועוד.</p></div>
       <label class="switch"><input type="checkbox" data-chg="protect" data-k="blockStores" ${S.settings.blockStores ? 'checked' : ''}><span></span></label></div>
   </div>
+  <div class="section-title"><h2>סינון מלל ותוצאות חיפוש</h2></div>
+  <div class="card">
+    <div class="rule"><span class="tile">${ic('eyeOff')}</span><div class="rbody"><h3>הסתרת מילים לא ראויות</h3><p class="small muted" style="margin:0">הטקסט בכל אתר נסרק בזמן אמת. מילים לא ראויות מוחלפות בנקודות, ודף שיש בו הרבה כאלה נחסם. הסריקה נעשית במחשב שלכם.</p></div>
+      <label class="switch"><input type="checkbox" data-chg="protect" data-k="txtFilter" ${S.settings.txtFilter ? 'checked' : ''}><span></span></label></div>
+    <div class="rule"><span class="tile orange">${ic('globe')}</span><div class="rbody"><h3>אתרים לא מאושרים בתוצאות החיפוש</h3><p class="small muted" style="margin:0 0 8px">בגוגל, בבינג, ב-DuckDuckGo וביאהו.</p>
+      <select data-chg="txtSearch" style="max-width:320px">${[['hide', 'להסיר לגמרי מהתוצאות'], ['mark', 'להשאיר ולסמן באייקון "לא מאושר"'], ['off', 'לא לסנן']].map(([v, t]) => `<option value="${v}" ${S.settings.txtSearch === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+    ${extConnected && !extFilter ? `<div class="notice small" style="margin:12px 0">${ic('info')}<span>מותקנת אצלכם גרסה ישנה, והסינון הזה עוד לא פועל בה. <a href="#" data-act="guideOpen"><b>לחצו כאן להדרכה פשוטה</b></a></span></div>` : ''}
+    ${[['banned', 'אתרים לא מאושרים', 'האתרים האלה חסומים תמיד ולא יופיעו בחיפוש.', 'example.com'], ['words', 'מילים נוספות להסתרה', 'אפשר להוסיף כמה מילים, עם פסיק ביניהן.', 'מילה או ביטוי']].map(([l, t, p, ph]) => `
+    <h3 style="margin:16px 0 2px">${t}</h3><p class="small muted">${p}</p>
+    <div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><input type="text" ${l === 'banned' ? 'class="ltr"' : ''} id="add-${l}" placeholder="${ph}" data-enter="${l}"><button class="btn" data-act="listAdd" data-l="${l}">${ic('plus')}הוספה</button></div>
+    ${S.lists[l].length ? `<div class="chips">${S.lists[l].map(x => `<span class="chip">${esc(x)}<button data-act="listDel" data-l="${l}" data-v="${esc(x)}" title="הסרה">${ic('x')}</button></span>`).join('')}</div>` : ''}`).join('')}
+  </div>
   <div class="section-title"><h2>סינון תמונות בזמן אמת</h2></div>
   <div class="card">
     <div class="rule"><span class="tile">${ic('eyeOff')}</span><div class="rbody"><h3>טשטוש תמונות של נשים ותמונות לא צנועות</h3><p class="small muted" style="margin:0">פועל בכל אתר. כל תמונה מטושטשת עד שנבדקה, ורק תמונה תקינה נחשפת. הבדיקה נעשית במחשב שלכם ושום תמונה לא נשלחת החוצה.</p></div>
       <label class="switch"><input type="checkbox" data-chg="protect" data-k="imgFilter" ${S.settings.imgFilter ? 'checked' : ''}><span></span></label></div>
     ${S.settings.imgFilter ? `
-    ${extFilter ? '' : `<div class="notice small" style="margin:12px 0">${ic('info')}<span>${extConnected ? 'מותקנת אצלכם גרסה ישנה, ובה אין את כל הסינונים, כמו בדיקת סרטונים וקובצי PDF.' : 'הטשטוש עוד לא פועל. קודם צריך לחבר את מגן זמן לדפדפן.'} <a href="#" data-act="guideOpen"><b>לחצו כאן להדרכה פשוטה</b></a></span></div>`}
+    ${extFilter ? '' : `<div class="notice small" style="margin:12px 0">${ic('info')}<span>${extConnected ? 'מותקנת אצלכם גרסה ישנה, ובה אין את כל הסינונים.' : 'הטשטוש עוד לא פועל. קודם צריך לחבר את מגן זמן לדפדפן.'} <a href="#" data-act="guideOpen"><b>לחצו כאן להדרכה פשוטה</b></a></span></div>`}
     <div class="rule"><span class="tile orange">${ic('lock')}</span><div class="rbody"><h3>לטשטש כל אדם</h3><p class="small muted" style="margin:0">הגנה מחמירה: גם תמונות של גברים יטושטשו. מצמצם טעויות בזיהוי.</p></div>
       <label class="switch"><input type="checkbox" data-chg="protect" data-k="imgFilterAll" ${S.settings.imgFilterAll ? 'checked' : ''}><span></span></label></div>
     <div class="rule"><span class="tile">${ic('play')}</span><div class="rbody"><h3>לבדוק סרטונים לפני הצפייה</h3><p class="small muted" style="margin:0">לפני שהסרטון נפתח, המחשב בודק תמונות מכל אורכו. חלקים לא מתאימים יטושטשו. ההמתנה היא בדרך כלל כמה שניות, ובמחשב איטי עד חצי דקה.</p></div>
@@ -954,8 +966,8 @@ const ACT = {
     S.rules = S.rules.filter(x => x !== r); delete S.locState[r.id]; save(); render(); toast('החסימה נמחקה');
   },
   listAdd: async el => {
-    const l = el.dataset.l, inp = $('#add-' + l), items = parseTargets(inp.value);
-    if (!items.length) return toast('הזינו כתובת אתר תקינה, למשל example.com');
+    const l = el.dataset.l, inp = $('#add-' + l), items = l === 'words' ? inp.value.split(/[,\n]/).map(x => x.trim().replace(/\s+/g, ' ')).filter(x => x.length >= 2) : parseTargets(inp.value);
+    if (!items.length) return toast(l === 'words' ? 'הקלידו מילה של שתי אותיות לפחות' : 'הזינו כתובת אתר תקינה, למשל example.com');
     if (l === 'allow' && !(await guard('הוספה לרשימת ההיתר'))) return;
     if (l === 'nofilter' && !(await guard('הוספת אתר ללא סינון תמונות'))) return;
     S.lists[l] = [...new Set([...S.lists[l], ...items])]; save(); render();
@@ -964,6 +976,8 @@ const ACT = {
   listDel: async el => {
     const l = el.dataset.l;
     if (l === 'block' && !(await guard('הסרה מרשימת החסימה'))) return;
+    if (l === 'banned' && !(await guard('הסרת אתר לא מאושר'))) return;
+    if (l === 'words' && !(await guard('הסרת מילה מהסינון'))) return;
     S.lists[l] = S.lists[l].filter(x => x !== el.dataset.v); save(); render();
   },
   strictOn: () => {
@@ -1031,6 +1045,11 @@ const CHG = {
   protect: async el => {
     if (!el.checked && !(await guard('כיבוי הגנה'))) { el.checked = true; return; }
     S.settings[el.dataset.k] = el.checked; save(); if (el.dataset.k === 'imgFilter' || el.dataset.k === 'imgVideo') render();
+  },
+  txtSearch: async el => {
+    const rank = { off: 0, mark: 1, hide: 2 };
+    if (rank[el.value] < rank[S.settings.txtSearch] && !(await guard('הקלה בסינון תוצאות החיפוש'))) { el.value = S.settings.txtSearch; return; }
+    S.settings.txtSearch = el.value; save();
   },
   sMethod: el => { S.strict.method = el.value; save(); render(); },
   alarmOn: el => { S.alarm.enabled = el.checked; Sound.ensure(); save(); render(); if (el.checked) toast('השעון הופעל – השאירו את האפליקציה פתוחה'); },
@@ -1127,7 +1146,7 @@ const Guide = {
     if (extConnected && extFilter) return this.done();
     this.step = 0;
     this.frame(update ? 'zap' : 'shield', update ? 'יש גרסה חדשה של מגן זמן' : 'ברוכים הבאים למגן זמן', `
-      <p>${update ? 'הגרסה החדשה מסננת תמונות, סרטונים וקובצי PDF. כדי לקבל אותה צריך להחליף את החלק הקטן שמותקן בדפדפן.' : 'כדי שמגן זמן יוכל לחסום אתרים ולטשטש תמונות, צריך להוסיף לדפדפן חלק קטן שנקרא <b>"תוסף"</b>. בלעדיו יעבדו רק הטיימר, הצלילים והשעון המעורר.'}</p>
+      <p>${update ? 'הגרסה החדשה מסננת גם סרטונים, קובצי PDF, מילים לא ראויות ותוצאות חיפוש. כדי לקבל אותה צריך להחליף את החלק הקטן שמותקן בדפדפן.' : 'כדי שמגן זמן יוכל לחסום אתרים ולטשטש תמונות, צריך להוסיף לדפדפן חלק קטן שנקרא <b>"תוסף"</b>. בלעדיו יעבדו רק הטיימר, הצלילים והשעון המעורר.'}</p>
       <ul class="g-list"><li>${ic('checkCircle')}6 שלבים קצרים, בערך 5 דקות</li><li>${ic('checkCircle')}עושים את זה פעם אחת בלבד</li><li>${ic('checkCircle')}לא צריך להבין במחשבים, נלווה אתכם בכל צעד</li></ul>`,
       `<button class="btn btn-accent btn-lg" data-act="guideStep" data-v="0">בואו נתחיל</button><button class="btn btn-quiet" data-act="guideClose">אחר כך</button>`);
   },
@@ -1159,10 +1178,10 @@ const Guide = {
     try { check = sessionStorage.getItem('mzGuideCheck'); sessionStorage.removeItem('mzGuideCheck'); seen = localStorage.getItem('mzGuideSeen'); } catch (e) { seen = 'x'; }
     setTimeout(() => {
       if (check) return extConnected && extFilter ? this.done() : this.failed();
-      const want = extConnected ? (extFilter ? null : 'update2') : 'install';
+      const want = extConnected ? (extFilter ? null : 'update3') : 'install';
       if (!want || seen === want || seen === 'x' || this.env().mobile || S.focus.running || !$('#modal').hidden || !$('#alarmOverlay').hidden) return;
       try { localStorage.setItem('mzGuideSeen', want); } catch (e) {}
-      this.open(want === 'update2');
+      this.open(want === 'update3');
     }, 2000);
   }
 };
