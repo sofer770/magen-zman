@@ -89,7 +89,7 @@ const QUOTES = [
   'עבודה עמוקה היא כוח-על בעולם מלא הסחות דעת.'
 ];
 
-const APP_V = '13'; // להעלות יחד עם המספר ב-index.html בכל עדכון
+const APP_V = '14'; // להעלות יחד עם המספר ב-index.html בכל עדכון
 
 /* ---------------- state ---------------- */
 function defaults() {
@@ -1131,7 +1131,8 @@ views.settings = () => {
   <div class="card">${cardHead('save', 'גיבוי ושחזור')}
     <div class="row"><button class="btn" data-act="export">${ic('download')}ייצוא נתונים</button><button class="btn" data-act="import">${ic('upload')}ייבוא נתונים</button>
       <span class="spacer"></span><button class="btn btn-danger" data-act="reset">${ic('trash')}איפוס כל הנתונים</button></div>
-    <p class="small faint" style="margin:14px 0 0">כל הנתונים נשמרים מקומית במכשיר זה בלבד ואינם נשלחים לשום שרת.</p></div>`;
+    <p class="small faint" style="margin:14px 0 0">כל הנתונים נשמרים מקומית במכשיר זה בלבד ואינם נשלחים לשום שרת.</p></div>
+  <p style="text-align:center;margin:26px 0 0"><a href="#" data-act="adminIn" class="small">כניסת מנהל</a></p>`;
 };
 
 let ffReady = null;
@@ -1517,15 +1518,10 @@ Object.assign(ACT, {
 $('#extPill').dataset.act = 'guideOpen'; $('#extPill').title = 'הדרכה לחיבור התוסף'; $('#extPill').style.cursor = 'pointer';
 Guide.boot();
 
-/* ---------------- כניסת מנהל: 7 לחיצות על הלוגו ---------------- */
-let adminLoad = null, taps = 0, tapAt = 0;
-const loadAdmin = () => adminLoad ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'admin.js?v=' + APP_V; s.onload = () => ok(Admin.resume()); s.onerror = () => { adminLoad = null; no(); }; document.body.append(s); });
-document.addEventListener('click', e => {
-  if (!e.target.closest('.brand, .hero img')) return;
-  taps = Date.now() - tapAt < 1200 ? taps + 1 : 1; tapAt = Date.now();
-  if (taps === 7) { taps = 0; loadAdmin().then(() => go('admin'), () => toast('מסך המנהל לא נטען. בדקו את האינטרנט')); }
-});
-if (localStorage.getItem('mzAdminKey')) loadAdmin().catch(() => {});
+/* ---------------- כניסת מנהל: הקישור בתחתית ההגדרות ---------------- */
+let adminLoad = null;
+const loadAdmin = () => adminLoad ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'admin.js?v=' + APP_V; s.onload = () => ok(Admin.start()); s.onerror = () => { adminLoad = null; no(); }; document.body.append(s); });
+ACT.adminIn = () => loadAdmin().then(() => go('admin'), () => toast('מסך המנהל לא נטען. בדקו את האינטרנט'));
 
 /* ---------------- boot ---------------- */
 if (S.focus.running && !S.focus.paused && Date.now() >= S.focus.endsAt) {

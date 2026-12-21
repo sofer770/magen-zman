@@ -1,7 +1,8 @@
 /* מגן זמן - מסך המנהל: עריכת מאגר האתרים ופרסום לכל המשתמשים.
-   הקובץ נטען רק אחרי 7 לחיצות על הלוגו. הגישה עצמה דורשת מפתח GitHub עם הרשאת כתיבה למאגר הקוד. */
+   הכניסה בסיסמה שהמנהל בחר. הסיסמה פותחת את מפתח GitHub, ששמור מוצפן רק במחשב הזה.
+   בלי המפתח אי אפשר לפרסם, גם אם מישהו מגיע למסך. */
 const Admin = {
-  repo: 'sofer770/magen-zman', file: 'sites.json', KEY: 'mzAdminKey', token: '', sha: '', data: null, saved: '', open: '', busy: false,
+  repo: 'sofer770/magen-zman', file: 'sites.json', KEY: 'mzAdmin', token: '', first: false, fails: 0, wait: 0, sha: '', data: null, saved: '', open: '', busy: false,
   async api(path, opt = {}) {
     let r;
     try { r = await fetch('https://api.github.com/repos/' + this.repo + path, { ...opt, cache: 'no-store', headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + this.token, 'X-GitHub-Api-Version': '2022-11-28' } }); }
@@ -12,12 +13,32 @@ const Admin = {
     if (r.status === 403 || r.status === 404) throw Error('למפתח הזה אין הרשאה לשנות את המאגר.');
     throw Error('GitHub החזיר שגיאה (' + r.status + '). נסו שוב בעוד רגע.');
   },
-  async login(token, keep) {
+  /* ---- סיסמה ---- */
+  vault() { try { return JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { return null; } },
+  async cipher(pass, salt) {
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000 }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  },
+  async setup(token, pass) { // פעם אחת בכל מחשב: מפתח + סיסמה לבחירה
+    await this.connect(token);
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.cipher(pass, salt), new TextEncoder().encode(this.token));
+    localStorage.setItem(this.KEY, JSON.stringify({ salt: [...salt], iv: [...iv], box: [...new Uint8Array(box)] }));
+  },
+  async enter(pass) {
+    if (Date.now() < this.wait) throw Error('יותר מדי ניסיונות. נסו שוב בעוד דקה.');
+    const v = this.vault(); let token;
+    try { token = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(v.iv) }, await this.cipher(pass, new Uint8Array(v.salt)), new Uint8Array(v.box))); }
+    catch (e) { if (++this.fails >= 5) { this.fails = 0; this.wait = Date.now() + 60000; } throw Error('הסיסמה שגויה.'); }
+    this.fails = 0; await this.connect(token);
+  },
+  async connect(token) {
     this.token = token.trim();
-    const repo = await this.api('');
-    if (!repo.permissions?.push) { this.token = ''; throw Error('למפתח הזה אין הרשאה לשנות את המאגר.'); }
-    await this.load();
-    try { if (keep) localStorage.setItem(this.KEY, this.token); } catch (e) { /* ignore */ }
+    try {
+      const repo = await this.api('');
+      if (!repo.permissions?.push) throw Error('למפתח הזה אין הרשאה לשנות את המאגר.');
+      await this.load();
+    } catch (e) { this.token = ''; this.data = null; throw e; }
   },
   async load() {
     const f = await this.api('/contents/' + this.file);
@@ -38,19 +59,27 @@ const Admin = {
     } catch (e) { this.data.updated = before; throw e; }
   },
   view() {
-    if (!this.data) return `<div class="card lockcard" style="max-width:560px"><span class="tile lg orange">${ic('lock')}</span><h2>כניסת מנהל</h2>
-      <p class="muted">המסך הזה פתוח רק לבעל מאגר הקוד של מגן זמן.</p>
-      <form id="aForm"><label class="field">מפתח GitHub<input type="text" id="aKey" class="pw ltr" autocomplete="off" spellcheck="false"></label>
-        <label class="row small" style="gap:8px;cursor:pointer"><input type="checkbox" id="aKeep" style="width:auto">לזכור במחשב הזה (רק אם אף אחד אחר לא משתמש בו)</label>
-        <p class="small" id="aErr" style="color:var(--red);min-height:1.5em;margin:8px 0"></p><button class="btn btn-primary btn-lg" style="width:100%;justify-content:center">כניסה</button></form>
-      <details style="text-align:right;margin-top:18px"><summary style="cursor:pointer;font-weight:600">איך יוצרים מפתח? (פעם אחת)</summary><ol class="steps" style="margin-top:12px">
-        <li><span>היכנסו ל-<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">עמוד יצירת המפתח ב-GitHub</a>.</span></li>
-        <li><span>ב-<b dir="ltr">Token name</b> כתבו: <span dir="ltr">magen-zman</span>.</span></li>
-        <li><span>ב-<b dir="ltr">Expiration</b> בחרו לכמה זמן המפתח יעבוד.</span></li>
-        <li><span>ב-<b dir="ltr">Repository access</b> בחרו <b dir="ltr">Only select repositories</b>, וברשימה סמנו רק את <b dir="ltr">magen-zman</b>.</span></li>
-        <li><span>ב-<b dir="ltr">Permissions</b> הוסיפו <b dir="ltr">Contents</b> ובחרו לידו <b dir="ltr">Read and write</b>.</span></li>
-        <li><span>לחצו <b dir="ltr">Generate token</b>, העתיקו את המפתח והדביקו אותו כאן למעלה.</span></li></ol>
-        <p class="small muted">המפתח הוא כמו סיסמה. אל תשלחו אותו לאף אחד.</p></details></div>`;
+    if (!this.data) {
+      const setup = this.first || !this.vault(), pw = (id, l) => `<label class="field">${l}<input type="text" id="${id}" class="pw" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`;
+      const err = '<p class="small" id="aErr" style="color:var(--red);min-height:1.5em;margin:8px 0"></p>';
+      return setup ? `<div class="card lockcard" style="max-width:560px"><span class="tile lg orange">${ic('lock')}</span><h2>כניסת מנהל - הגדרה ראשונה</h2>
+        <p class="muted">עושים את זה פעם אחת במחשב הזה. אחר כך נכנסים רק עם הסיסמה.</p>
+        <form id="aSetup" style="text-align:right">
+          <h3>1. מפתח GitHub</h3><p class="small muted">הוא מוכיח שאתם הבעלים, וכך אף אחד אחר לא יכול להגדיר כאן סיסמה ולשנות את המאגר.</p>${pw('aKey', 'הדביקו כאן את המפתח')}
+          <details style="margin:-4px 0 18px"><summary style="cursor:pointer;font-weight:600;color:var(--blue-500)">איך יוצרים מפתח?</summary><ol class="steps" style="margin-top:12px">
+            <li><span>היכנסו ל-<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">עמוד יצירת המפתח ב-GitHub</a>.</span></li>
+            <li><span>ב-<b dir="ltr">Token name</b> כתבו: <span dir="ltr">magen-zman</span>.</span></li>
+            <li><span>ב-<b dir="ltr">Expiration</b> בחרו לכמה זמן המפתח יעבוד.</span></li>
+            <li><span>ב-<b dir="ltr">Repository access</b> בחרו <b dir="ltr">Only select repositories</b>, וברשימה סמנו רק את <b dir="ltr">magen-zman</b>.</span></li>
+            <li><span>ב-<b dir="ltr">Permissions</b> הוסיפו <b dir="ltr">Contents</b> ובחרו לידו <b dir="ltr">Read and write</b>.</span></li>
+            <li><span>לחצו <b dir="ltr">Generate token</b>, העתיקו את המפתח והדביקו אותו כאן.</span></li></ol></details>
+          <h3>2. הסיסמה שלי</h3>${pw('aP1', 'בחרו סיסמה (6 תווים לפחות)')}${pw('aP2', 'שוב אותה סיסמה')}${err}
+          <button class="btn btn-primary btn-lg" style="width:100%;justify-content:center">שמירה וכניסה</button></form>
+        ${this.vault() ? '<button class="btn btn-quiet" style="margin-top:10px" data-act="aBack">חזרה לכניסה עם סיסמה</button>' : ''}</div>`
+      : `<div class="card lockcard"><span class="tile lg orange">${ic('lock')}</span><h2>כניסת מנהל</h2>
+        <form id="aForm" style="margin-top:16px">${pw('aPass', 'סיסמה')}${err}<button class="btn btn-primary btn-lg" style="width:100%;justify-content:center">כניסה</button></form>
+        <button class="btn btn-quiet" style="margin-top:10px" data-act="aForgot">שכחתי סיסמה</button></div>`;
+    }
     const D = this.data, all = new Set(D.groups.flatMap(g => g.sites)), dirty = this.dirty();
     return `${pageHead('למנהל בלבד', 'ניהול המאגר', `${D.groups.length} קבוצות, ${all.size} אתרים. השינויים יגיעו לכל המשתמשים רק אחרי "פרסום".`)}
       <div class="abar ${dirty ? 'on' : ''}"><span>${dirty ? 'יש שינויים שעוד לא פורסמו' : 'הכול מפורסם'}</span><button class="btn btn-accent" data-act="aPublish" ${dirty && !this.busy ? '' : 'disabled'}>${ic('upload')}${this.busy ? 'מפרסם...' : 'פרסום לכל המשתמשים'}</button>
@@ -96,12 +125,17 @@ const Admin = {
         },
         aReload: async () => { if (this.dirty() && !confirm('לבטל את השינויים שלא פורסמו?')) return; try { await this.load(); render(); toast('המאגר נטען מחדש'); } catch (e) { toast(e.message); } },
         aSave: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([this.text()], { type: 'application/json' })); a.download = 'sites.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
-        aOut: () => { if (this.dirty() && !confirm('יש שינויים שלא פורסמו. לצאת בכל זאת?')) return; localStorage.removeItem(this.KEY); this.token = ''; this.data = null; $('#adminNav')?.remove(); go('home'); toast('יצאתם ממסך המנהל'); }
+        aOut: () => { if (this.dirty() && !confirm('יש שינויים שלא פורסמו. לצאת בכל זאת?')) return; this.token = ''; this.data = null; $('#adminNav')?.remove(); go('home'); toast('יצאתם ממסך המנהל'); },
+        aForgot: () => { this.first = true; render(); toast('הדביקו את המפתח ובחרו סיסמה חדשה'); }, aBack: () => { this.first = false; render(); }
       });
       CHG.aJob = el => { const j = this.data.jobs[+el.dataset.i]; j.groups = el.checked ? [...j.groups, el.value] : j.groups.filter(x => x !== el.value); const d = this.dirty(); $('.abar').classList.toggle('on', d); $('.abar span').textContent = d ? 'יש שינויים שעוד לא פורסמו' : 'הכול מפורסם'; $('[data-act=aPublish]').disabled = !d; };
       document.addEventListener('submit', async e => {
-        if (e.target.id !== 'aForm') return; e.preventDefault(); $('#aErr').textContent = 'בודק...';
-        try { await this.login($('#aKey').value, $('#aKeep').checked); this.nav(); render(); } catch (x) { this.data = null; if ($('#aErr')) $('#aErr').textContent = x.message; }
+        const f = e.target.id; if (f !== 'aForm' && f !== 'aSetup') return; e.preventDefault();
+        const say = t => { if ($('#aErr')) $('#aErr').textContent = t; }, p = f === 'aSetup' ? $('#aP1').value.trim() : $('#aPass').value.trim();
+        if (f === 'aSetup' && p.length < 6) return say('הסיסמה קצרה מדי.');
+        if (f === 'aSetup' && p !== $('#aP2').value.trim()) return say('שתי הסיסמאות אינן זהות.');
+        say('בודק...');
+        try { if (f === 'aSetup') await this.setup($('#aKey').value, p); else await this.enter(p); this.first = false; this.nav(); render(); } catch (x) { say(x.message); if ($('#aPass')) $('#aPass').value = ''; }
       });
       document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aSite') ACT.aAdd(); });
       addEventListener('beforeunload', e => { if (this.dirty()) e.preventDefault(); });
@@ -110,9 +144,5 @@ const Admin = {
   nav() { // כפתור בתפריט, רק במחשב שבו המנהל מחובר
     if ($('#adminNav')) return;
     const b = document.createElement('button'); b.id = 'adminNav'; b.dataset.view = 'admin'; b.className = 'more-only'; b.innerHTML = ic('edit') + '<span>ניהול המאגר</span>'; $('#navMore').before(b);
-  },
-  async resume() { // המפתח נשמר במחשב הזה
-    this.start(); const t = localStorage.getItem(this.KEY); if (!t) return;
-    try { await this.login(t, true); this.nav(); if (current === 'admin') render(); } catch (e) { this.data = null; }
   }
 };
