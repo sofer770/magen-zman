@@ -91,6 +91,7 @@ function defaults() {
   return {
     settings: { work: 25, short: 5, long: 15, cycles: 4, autoBreak: true, sound: 'rain', volume: 0.5, blockAdult: true, blockStores: false, imgFilter: false, imgFilterAll: false, imgVideo: true, imgVideoBlock: false, imgPdf: true, txtFilter: true, txtSearch: 'hide', notify: true },
     rules: [],
+    profiles: [],
     lists: { block: ['facebook.com', 'instagram.com', 'tiktok.com', 'youtube.com', 'x.com'], allow: [], nofilter: [], banned: [], words: [] },
     strict: { enabled: false, method: 'pin', pin: '', until: '', textLen: 40 },
     alarm: { enabled: false, time: '07:00', days: [0, 1, 2, 3, 4, 5, 6], challenge: 'math', problems: 3, level: 2, lastFired: '' },
@@ -403,10 +404,21 @@ function ruleStatus(r) {
   }
   return { blocking: false, text: '' };
 }
+function profileOn(p, d = new Date()) { // פועל לפי ימים ושעות. טווח שעובר את חצות שייך ליום שבו התחיל
+  if (!p.enabled) return false;
+  if (p.manual) return true;
+  const day = d.getDay(), n = d.getHours() * 60 + d.getMinutes();
+  return (p.times || []).some(t => {
+    if (t.allDay) return t.days.includes(day);
+    const a = minsOf(t.from), b = minsOf(t.to);
+    return a < b ? t.days.includes(day) && n >= a && n < b : (t.days.includes(day) && n >= a) || (t.days.includes((day + 6) % 7) && n < b);
+  });
+}
 function currentBlocks() {
   const out = [];
   if (focusBlocking()) out.push({ icon: 'hourglass', title: 'סשן פוקוס פעיל', targets: S.lists.block });
   S.rules.forEach(r => { const s = ruleStatus(r); if (s.blocking) out.push({ icon: RULE_TYPES[r.type].icon, title: r.name, targets: ruleTargets(r) }); });
+  S.profiles.filter(p => profileOn(p)).forEach(p => out.push({ icon: 'calendar', title: `פרופיל "${p.name}"` + (p.mode === 'white' ? ' - הכול חסום, חוץ מהאתרים שאישרתם' : ''), targets: p.mode === 'white' ? [] : profileSites(p) }));
   return out;
 }
 
@@ -432,7 +444,7 @@ function checkLocation() {
 let extConnected = false, extFilter = false;
 function syncExt() {
   const payload = {
-    rules: S.rules, lists: S.lists,
+    rules: S.rules, profiles: S.profiles, lists: S.lists,
     settings: { blockAdult: true, blockStores: S.settings.blockStores, imgFilter: S.settings.imgFilter, imgFilterAll: S.settings.imgFilterAll, imgVideo: S.settings.imgVideo, imgVideoBlock: S.settings.imgVideoBlock, imgPdf: S.settings.imgPdf, txtFilter: S.settings.txtFilter, txtSearch: S.settings.txtSearch },
     focus: { active: focusBlocking(), until: S.focus.endsAt },
     focusToday: focusMinutesOn(dayKey()), focusDay: dayKey(),
@@ -447,7 +459,7 @@ function updatePill() {
 }
 window.addEventListener('message', e => {
   if (e.source !== window || !e.data || e.data.source !== 'magen-ext') return;
-  const first = !extConnected; extConnected = true; extFilter = e.data.filter >= 3; // גרסה 3: כולל גם מלל ותוצאות חיפוש
+  const first = !extConnected; extConnected = true; extFilter = e.data.filter >= 4; // גרסה 4: כולל גם פרופילים
   updatePill();
   if (e.data.web) localStorage.setItem(WEBKEY, JSON.stringify(e.data.web));
   if (first) syncExt();
@@ -582,7 +594,7 @@ views.home = () => {
   <div class="grid g2">
     <div class="card">
       ${cardHead('ban', 'חסום כעת', 'red', blocks.length ? `<span class="badge block">${blocks.length} פעילות</span>` : '')}
-      ${blocks.length ? blocks.map(b => `<div class="rule"><span class="tile">${ic(b.icon)}</span><div class="rbody"><h3>${esc(b.title)}</h3><div class="sp-sm"></div>${chips(b.targets, 8)}</div></div>`).join('')
+      ${blocks.length ? blocks.map(b => `<div class="rule"><span class="tile">${ic(b.icon)}</span><div class="rbody"><h3>${esc(b.title)}</h3><div class="sp-sm"></div>${b.targets.length ? chips(b.targets, 8) : ''}</div></div>`).join('')
         : empty('shieldCheck', 'אין חסימה פעילה ברגע זה')}
     </div>
     <div class="grid" style="align-content:start">
@@ -751,6 +763,79 @@ function openRuleEditor(type, id) {
   };
 }
 
+/* ---------------- פרופילים ---------------- */
+const profileSites = p => [...new Set([...(p.sites || []), ...(p.mode === 'black' && p.useBlocklist ? S.lists.block : [])])];
+const WEEK = [0, 1, 2, 3, 4, 5, 6], STUDY = [0, 1, 2, 3, 4];
+const PROFILE_KITS = {
+  study: ['target', 'לימודים או עבודה', 'חוסם אתרים שמסיחים את הדעת בשעות הבוקר.', { name: 'לימודים', mode: 'black', useBlocklist: true, times: [{ days: STUDY, from: '08:00', to: '13:00' }] }],
+  kids: ['shieldCheck', 'ילדים', 'רק אתרים שאישרתם נפתחים, וכל הסינונים דולקים.', { name: 'ילדים', mode: 'white', img: true, words: true, stores: true, times: [{ days: [0, 1, 2, 3, 4, 5], from: '14:00', to: '20:00' }] }],
+  night: ['lock', 'לילה סגור', 'כל האתרים סגורים בלילה.', { name: 'לילה', mode: 'white', times: [{ days: WEEK, from: '23:00', to: '06:00' }] }],
+  own: ['plus', 'פרופיל ריק', 'בונים לבד: אתרים, ימים ושעות.', { name: '', mode: 'black', useBlocklist: false, times: [{ days: WEEK, from: '09:00', to: '17:00' }] }]
+};
+const daysText = d => d.length === 7 ? 'כל יום' : [...d].sort().map(x => DAY_NAMES[x]).join(' ');
+const timeText = t => `${daysText(t.days)}, ${t.allDay ? 'כל היום' : `<span dir="ltr">${t.from}</span> עד <span dir="ltr">${t.to}</span>${minsOf(t.to) <= minsOf(t.from) ? ' (למחרת)' : ''}`}`;
+views.profiles = () => `
+  ${pageHead('תזמון', 'פרופילי סינון', 'כל פרופיל הוא רשימת אתרים שפועלת לבד בימים ובשעות שבחרתם. אפשר לפתוח רק אתרים שאישרתם, או לחסום אתרים מסוימים.')}
+  ${extFilter ? '' : `<div class="notice small" style="margin-bottom:16px">${ic('info')}<span>${extConnected ? 'מותקנת אצלכם גרסה ישנה, והפרופילים עוד לא פועלים בה.' : 'הפרופילים פועלים רק אחרי שמחברים את מגן זמן לדפדפן במחשב.'} <a href="#" data-act="guideOpen"><b>לחצו כאן להדרכה פשוטה</b></a></span></div>`}
+  <div class="grid g4">${Object.entries(PROFILE_KITS).map(([k, x], i) => `<div class="card type-card" data-act="newProfile" data-kit="${k}"><span class="tile lg ${i % 2 ? 'orange' : ''}">${ic(x[0])}</span><h3>${x[1]}</h3><p>${x[2]}</p><span class="more">${ic('plus')}יצירה</span></div>`).join('')}</div>
+  <div class="section-title"><h2>הפרופילים שלי</h2><span class="faint small">${S.profiles.length} פרופילים</span></div>
+  <div class="card">${S.profiles.length ? S.profiles.map(p => {
+    const on = profileOn(p), extra = [(p.img || p.imgAll) && (p.imgAll ? 'טשטוש כל אדם' : 'טשטוש תמונות'), p.words && 'סינון מילים', p.stores && 'חסימת חנויות'].filter(Boolean), sites = profileSites(p);
+    return `<div class="rule"><span class="tile ${p.mode === 'white' ? 'green' : 'red'}">${ic(p.mode === 'white' ? 'checkCircle' : 'ban')}</span><div class="rbody">
+      <div class="row"><h3 style="margin:0">${esc(p.name)}</h3><span class="badge ${on ? 'block' : p.enabled ? 'on' : 'off'}">${on ? (p.manual ? 'פועל עכשיו (ידני)' : 'פועל עכשיו') : p.enabled ? 'ממתין לשעה' : 'כבוי'}</span></div>
+      <div class="meta">${p.mode === 'white' ? 'רק האתרים האלה פתוחים' : 'האתרים האלה חסומים'}${extra.length ? ' · ' + extra.join(' · ') : ''}</div>
+      <div class="meta">${p.times.length ? p.times.map(timeText).join('<br>') : 'רק בהפעלה ידנית'}</div>
+      ${sites.length ? chips(sites, 8) : `<span class="faint small">${p.mode === 'white' ? 'הרשימה ריקה: כל האתרים סגורים' : 'אין אתרים'}</span>`}
+      <div class="sp-sm"></div>${!on || p.manual ? `<button class="btn btn-sm" data-act="runProfile" data-id="${p.id}">${ic(p.manual && p.enabled ? 'stop' : 'play')}${p.manual && p.enabled ? 'עצירת ההפעלה הידנית' : 'הפעלה עכשיו'}</button>` : ''}</div>
+      <div class="row" style="flex-shrink:0;gap:6px">
+        <label class="switch" title="הפעלה/כיבוי"><input type="checkbox" data-chg="profileToggle" data-id="${p.id}" ${p.enabled ? 'checked' : ''}><span></span></label>
+        <button class="btn btn-quiet btn-icon" data-act="editProfile" data-id="${p.id}" title="עריכה">${ic('edit')}</button>
+        <button class="btn btn-quiet btn-icon btn-danger" data-act="delProfile" data-id="${p.id}" title="מחיקה">${ic('trash')}</button></div></div>`;
+  }).join('') : empty('calendar', 'עדיין אין פרופילים. בחרו למעלה אחד מוכן, ושנו בו מה שתרצו.')}</div>
+  <p class="small muted" style="margin-top:12px">אם כמה פרופילים פועלים יחד, כולם תקפים. אתרים ב"רשימת היתר" נשארים פתוחים בכל פרופיל, וחסימת תוכן למבוגרים פועלת תמיד.</p>`;
+
+function openProfileEditor(kit, id) {
+  const p = JSON.parse(JSON.stringify(id ? S.profiles.find(x => x.id === id) : { enabled: true, sites: [], useBlocklist: false, ...PROFILE_KITS[kit][3] }));
+  let n = 0;
+  const row = t => { const k = n++; return `<div class="ptime" data-k="${k}">${daysPicker('pd' + k, t.days)}
+    <div class="row" style="margin-top:10px;gap:10px"><span class="pt-h" ${t.allDay ? 'hidden' : ''}>משעה <input type="time" class="pf" value="${t.from || '08:00'}"> עד <input type="time" class="pt" value="${t.to || '13:00'}"></span>
+    <label class="row small" style="gap:6px;cursor:pointer"><input type="checkbox" class="pa" ${t.allDay ? 'checked' : ''}>כל היום</label><span class="spacer" style="flex:1"></span><button class="btn btn-quiet btn-sm pdel">${ic('trash')}הסרה</button></div></div>`; };
+  const sw = (k, t) => `<div class="toggle-row" style="margin-bottom:10px"><label class="switch"><input type="checkbox" id="${k}" ${p[k.slice(2)] ? 'checked' : ''}><span></span></label><span class="small">${t}</span></div>`;
+  openModal(`<div class="card-head"><span class="tile lg orange">${ic('calendar')}</span><div><div class="eyebrow">${id ? 'עריכת פרופיל' : 'פרופיל חדש'}</div><h2 style="margin:0">פרופיל סינון</h2></div></div>
+    <label class="field">שם הפרופיל<input type="text" id="pName" value="${esc(p.name)}" placeholder="למשל: ילדים"></label>
+    <div class="field">מה יקרה כשהפרופיל פועל?
+      <label class="pmode"><input type="radio" name="pMode" value="white" ${p.mode === 'white' ? 'checked' : ''}><span><b>רשימה לבנה</b> - רק האתרים שאכתוב יהיו פתוחים, וכל השאר ייחסמו</span></label>
+      <label class="pmode"><input type="radio" name="pMode" value="black" ${p.mode === 'black' ? 'checked' : ''}><span><b>רשימה שחורה</b> - האתרים שאכתוב ייחסמו, וכל השאר יהיו פתוחים</span></label></div>
+    <label class="field"><span id="pLbl"></span><textarea id="pSites" placeholder="example.com&#10;example.co.il">${esc(p.sites.join('\n'))}</textarea></label>
+    <div id="pBL">${sw('p_useBlocklist', `לחסום גם את רשימת החסימה שלי (${S.lists.block.length} אתרים)`)}</div>
+    <p class="hint" id="pHint">שימו לב: גם גוגל נחסם, אלא אם תוסיפו אותו: google.com, google.co.il. אם הרשימה ריקה, כל האתרים יהיו סגורים.</p>
+    <div class="field">מתי הפרופיל יפעל לבד?<div id="pTimes">${p.times.map(row).join('')}</div><button class="btn btn-sm" id="pAdd">${ic('plus')}הוספת זמן נוסף</button></div>
+    <div class="field" style="margin-bottom:4px">הגנות נוספות בזמן הפרופיל</div>
+    ${sw('p_img', 'לטשטש תמונות של נשים ותמונות לא צנועות')}${sw('p_imgAll', 'לטשטש כל אדם')}${sw('p_words', 'להסתיר מילים לא ראויות')}${sw('p_stores', 'לחסום חנויות אפליקציות ומשחקים')}
+    <p class="hint">סינון שכבר דולק אצלכם במסך "רשימות" ימשיך לפעול. הפרופיל רק מוסיף עליו.</p>
+    <div class="modal-actions"><button class="btn btn-primary" id="pSave">${ic('check')}שמירה</button><button class="btn btn-quiet" id="pCancel">ביטול</button></div>`);
+  const box = $('#pTimes'), mode = () => document.querySelector('input[name=pMode]:checked').value;
+  const sync = () => { const w = mode() === 'white'; $('#pLbl').textContent = w ? 'אתרים שיהיו פתוחים · שורה לכל אתר' : 'אתרים לחסימה · שורה לכל אתר'; $('#pBL').hidden = w; $('#pHint').hidden = !w; };
+  document.querySelectorAll('input[name=pMode]').forEach(x => { x.onchange = sync; }); sync();
+  box.onchange = e => { if (e.target.matches('.pa')) e.target.closest('.ptime').querySelector('.pt-h').hidden = e.target.checked; };
+  box.onclick = e => { const b = e.target.closest('.pdel'); if (b) b.closest('.ptime').remove(); };
+  $('#pAdd').onclick = () => box.insertAdjacentHTML('beforeend', row({ days: WEEK }));
+  $('#pCancel').onclick = () => closeModal();
+  $('#pSave').onclick = async () => {
+    const times = [...box.querySelectorAll('.ptime')].map(r => ({ days: [...r.querySelectorAll('.days input:checked')].map(x => +x.value), allDay: r.querySelector('.pa').checked, from: r.querySelector('.pf').value || '00:00', to: r.querySelector('.pt').value || '00:00' }));
+    if (times.some(t => !t.days.length)) return toast('בחרו לפחות יום אחד בכל זמן');
+    const raw = $('#pSites').value.trim(), o = { ...p, name: $('#pName').value.trim() || 'פרופיל', mode: mode(), sites: parseTargets(raw), times };
+    ['useBlocklist', 'img', 'imgAll', 'words', 'stores'].forEach(k => { o[k] = $('#p_' + k).checked; });
+    if (o.mode === 'white') o.useBlocklist = false;
+    if (raw && !o.sites.length) return toast('כתובות האתרים אינן תקינות. דוגמה: example.com');
+    if (o.mode === 'black' && !o.sites.length && !o.useBlocklist && !o.img && !o.imgAll && !o.words && !o.stores) return toast('הוסיפו אתר אחד לפחות או בחרו הגנה');
+    closeModal(true);
+    if (id) { if (!(await guard('עריכת פרופיל'))) return; Object.assign(S.profiles.find(x => x.id === id), o); }
+    else { o.id = uid(); S.profiles.push(o); }
+    save(); render(); toast(profileOn(o) ? 'הפרופיל נשמר ופועל עכשיו' : 'הפרופיל נשמר');
+  };
+}
+
 views.lists = () => `
   ${pageHead('רשימות', 'רשימות חסימה והיתר', 'רשימת החסימה נחסמת בזמן פוקוס ובחסימות שכוללות אותה. רשימת ההיתר גוברת על כל החסימות, חוץ מחסימת תוכן למבוגרים שפועלת תמיד.')}
   <div class="grid g2">
@@ -823,7 +908,7 @@ views.strict = () => {
     </div>`}
   <div class="section-title"><h2>מה מוגן?</h2></div>
   <div class="card"><div class="grid g2" style="gap:12px 24px">
-    ${['כיבוי, עריכה או מחיקה של חסימות', 'הסרה מרשימת החסימה והוספה לרשימת ההיתר', 'השהיה, דילוג או עצירה של סשן פוקוס', 'כיבוי סינון תמונות וחסימת רכישות', 'ייבוא נתונים, איפוס וכיבוי מצב קפדני', 'יצירת חסימות חדשות – מותרת תמיד']
+    ${['כיבוי, עריכה או מחיקה של חסימות ופרופילים', 'הסרה מרשימת החסימה והוספה לרשימת ההיתר', 'השהיה, דילוג או עצירה של סשן פוקוס', 'כיבוי סינון תמונות וחסימת רכישות', 'ייבוא נתונים, איפוס וכיבוי מצב קפדני', 'יצירת חסימות חדשות – מותרת תמיד']
       .map((x, i) => `<div class="row small" style="flex-wrap:nowrap"><span style="color:${i === 5 ? 'var(--green)' : 'var(--orange-700)'};display:flex">${ic(i === 5 ? 'checkCircle' : 'lock')}</span>${x}</div>`).join('')}
   </div></div>`;
 };
@@ -965,6 +1050,20 @@ const ACT = {
     if (!strictOn() && !confirm(`למחוק את החסימה "${r.name}"?`)) return;
     S.rules = S.rules.filter(x => x !== r); delete S.locState[r.id]; save(); render(); toast('החסימה נמחקה');
   },
+  newProfile: el => openProfileEditor(el.dataset.kit),
+  editProfile: el => openProfileEditor(null, el.dataset.id),
+  delProfile: async el => {
+    const p = S.profiles.find(x => x.id === el.dataset.id); if (!p) return;
+    if (!(await guard('מחיקת פרופיל'))) return;
+    openModal(`${cardHead('trash', 'למחוק את הפרופיל?', 'red')}<p>הפרופיל "${esc(p.name)}" יימחק ויפסיק לפעול.</p><div class="modal-actions"><button class="btn btn-danger" id="pdYes">מחיקה</button><button class="btn btn-quiet" id="pdNo">ביטול</button></div>`);
+    $('#pdNo').onclick = () => closeModal();
+    $('#pdYes').onclick = () => { closeModal(true); S.profiles = S.profiles.filter(x => x !== p); save(); render(); toast('הפרופיל נמחק'); };
+  },
+  runProfile: async el => {
+    const p = S.profiles.find(x => x.id === el.dataset.id); if (!p) return;
+    if (p.manual && p.enabled) { if (!(await guard('עצירת פרופיל'))) return; p.manual = false; } else { p.manual = true; p.enabled = true; }
+    save(); render(); toast(profileOn(p) ? 'הפרופיל פועל עכשיו' : 'הפרופיל נעצר');
+  },
   listAdd: async el => {
     const l = el.dataset.l, inp = $('#add-' + l), items = l === 'words' ? inp.value.split(/[,\n]/).map(x => x.trim().replace(/\s+/g, ' ')).filter(x => x.length >= 2) : parseTargets(inp.value);
     if (!items.length) return toast(l === 'words' ? 'הקלידו מילה של שתי אותיות לפחות' : 'הזינו כתובת אתר תקינה, למשל example.com');
@@ -1037,6 +1136,11 @@ const CHG = {
     save(); updateTimerUI(true);
   },
   autoBreak: el => { S.settings.autoBreak = el.checked; save(); },
+  profileToggle: async el => {
+    const p = S.profiles.find(x => x.id === el.dataset.id);
+    if (!el.checked && !(await guard('כיבוי פרופיל'))) { el.checked = true; return; }
+    p.enabled = el.checked; if (!p.enabled) p.manual = false; save(); render();
+  },
   ruleToggle: async el => {
     const r = S.rules.find(x => x.id === el.dataset.id);
     if (!el.checked && !(await guard('כיבוי חסימה'))) { el.checked = true; return; }
@@ -1077,7 +1181,7 @@ function tick() {
     syncExt();
     const editing = !$('#modal').hidden || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
     if (dayKey() !== lastDay) { lastDay = dayKey(); if (!editing) render(); }
-    else if ((current === 'home' || current === 'rules') && !editing) render();
+    else if ((current === 'home' || current === 'rules' || current === 'profiles') && !editing) render();
   }
   if (ticks % 180 === 0) checkLocation();
 }
@@ -1146,7 +1250,7 @@ const Guide = {
     if (extConnected && extFilter) return this.done();
     this.step = 0;
     this.frame(update ? 'zap' : 'shield', update ? 'יש גרסה חדשה של מגן זמן' : 'ברוכים הבאים למגן זמן', `
-      <p>${update ? 'הגרסה החדשה מסננת גם סרטונים, קובצי PDF, מילים לא ראויות ותוצאות חיפוש. כדי לקבל אותה צריך להחליף את החלק הקטן שמותקן בדפדפן.' : 'כדי שמגן זמן יוכל לחסום אתרים ולטשטש תמונות, צריך להוסיף לדפדפן חלק קטן שנקרא <b>"תוסף"</b>. בלעדיו יעבדו רק הטיימר, הצלילים והשעון המעורר.'}</p>
+      <p>${update ? 'הגרסה החדשה מסננת גם סרטונים, קובצי PDF, מילים לא ראויות ותוצאות חיפוש, ויש בה פרופילים שפועלים לפי שעות. כדי לקבל אותה צריך להחליף את החלק הקטן שמותקן בדפדפן.' : 'כדי שמגן זמן יוכל לחסום אתרים ולטשטש תמונות, צריך להוסיף לדפדפן חלק קטן שנקרא <b>"תוסף"</b>. בלעדיו יעבדו רק הטיימר, הצלילים והשעון המעורר.'}</p>
       <ul class="g-list"><li>${ic('checkCircle')}6 שלבים קצרים, בערך 5 דקות</li><li>${ic('checkCircle')}עושים את זה פעם אחת בלבד</li><li>${ic('checkCircle')}לא צריך להבין במחשבים, נלווה אתכם בכל צעד</li></ul>`,
       `<button class="btn btn-accent btn-lg" data-act="guideStep" data-v="0">בואו נתחיל</button><button class="btn btn-quiet" data-act="guideClose">אחר כך</button>`);
   },
@@ -1178,10 +1282,10 @@ const Guide = {
     try { check = sessionStorage.getItem('mzGuideCheck'); sessionStorage.removeItem('mzGuideCheck'); seen = localStorage.getItem('mzGuideSeen'); } catch (e) { seen = 'x'; }
     setTimeout(() => {
       if (check) return extConnected && extFilter ? this.done() : this.failed();
-      const want = extConnected ? (extFilter ? null : 'update3') : 'install';
+      const want = extConnected ? (extFilter ? null : 'update4') : 'install';
       if (!want || seen === want || seen === 'x' || this.env().mobile || S.focus.running || !$('#modal').hidden || !$('#alarmOverlay').hidden) return;
       try { localStorage.setItem('mzGuideSeen', want); } catch (e) {}
-      this.open(want === 'update3');
+      this.open(want === 'update4');
     }, 2000);
   }
 };
