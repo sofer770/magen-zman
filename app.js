@@ -588,7 +588,7 @@ views.home = () => {
       <div class="card">
         ${cardHead('puzzle', 'חסימה בפועל בדפדפן', '', extConnected ? '<span class="badge on">מחובר</span>' : '<span class="badge off">לא מחובר</span>')}
         <p class="small muted">${extConnected ? 'החסימות ומדידת זמן המסך פועלות בדפדפן.' : 'כדי שאתרים ייחסמו באמת ושזמן הגלישה יימדד, התקינו את תוסף מגן זמן בכל דפדפן במחשב.'}</p>
-        ${extConnected ? '' : `<button class="btn btn-sm" data-act="go" data-v="settings">איך מתקינים ${ic('arrowLeft')}</button>`}
+        ${extConnected ? '' : `<button class="btn btn-accent btn-sm" data-act="guideOpen">הדרכה פשוטה, צעד אחר צעד ${ic('arrowLeft')}</button>`}
       </div>
       ${!isStandalone() ? `<div class="card">${cardHead('device', 'התקנה למחשב ולטאבלט', 'orange')}
         <p class="small muted">אייקון משלה, חלון נפרד ועבודה גם ללא אינטרנט.</p>
@@ -772,7 +772,7 @@ views.lists = () => `
     <div class="rule"><span class="tile">${ic('eyeOff')}</span><div class="rbody"><h3>טשטוש תמונות של נשים ותמונות לא צנועות</h3><p class="small muted" style="margin:0">פועל בכל אתר. כל תמונה מטושטשת עד שנבדקה, ורק תמונה תקינה נחשפת. הבדיקה נעשית במחשב שלכם ושום תמונה לא נשלחת החוצה.</p></div>
       <label class="switch"><input type="checkbox" data-chg="protect" data-k="imgFilter" ${S.settings.imgFilter ? 'checked' : ''}><span></span></label></div>
     ${S.settings.imgFilter ? `
-    ${extFilter ? '' : `<div class="notice small" style="margin:12px 0">${ic('info')}<span>${extConnected ? 'התוסף המותקן ישן ואינו כולל סינון תמונות. הורידו את הגרסה החדשה במסך ההגדרות.' : 'הסינון פועל רק כשתוסף הדפדפן מותקן. ההוראות נמצאות במסך ההגדרות.'}</span></div>`}
+    ${extFilter ? '' : `<div class="notice small" style="margin:12px 0">${ic('info')}<span>${extConnected ? 'מותקנת אצלכם גרסה ישנה, והיא עוד לא יודעת לטשטש תמונות.' : 'הטשטוש עוד לא פועל. קודם צריך לחבר את מגן זמן לדפדפן.'} <a href="#" data-act="guideOpen"><b>לחצו כאן להדרכה פשוטה</b></a></span></div>`}
     <div class="rule"><span class="tile orange">${ic('lock')}</span><div class="rbody"><h3>לטשטש כל אדם</h3><p class="small muted" style="margin:0">הגנה מחמירה: גם תמונות של גברים יטושטשו. מצמצם טעויות בזיהוי.</p></div>
       <label class="switch"><input type="checkbox" data-chg="protect" data-k="imgFilterAll" ${S.settings.imgFilterAll ? 'checked' : ''}><span></span></label></div>
     <h3 style="margin:16px 0 8px">אתרים ללא סינון</h3>
@@ -880,12 +880,7 @@ views.settings = () => {
   <div class="sp"></div>
   <div class="card">${cardHead('puzzle', 'תוסף דפדפן · חסימה אמיתית ומדידת זמן מסך', '', extConnected ? '<span class="badge on">מחובר</span>' : '<span class="badge off">לא מחובר</span>')}
     <p class="small muted">אפליקציית ווב לא יכולה לחסום אתרים אחרים בעצמה. התוסף מקבל את החסימות מהאפליקציה, חוסם את האתרים בפועל ומודד את זמן הגלישה. יש להתקין אותו בכל דפדפן שבו גולשים, ולפתוח בו פעם אחת את מגן זמן.</p>
-    <ol class="steps">
-      <li><span>הורידו את <a href="magen-extension.zip" download>קובץ התוסף</a> וחלצו אותו לתיקייה קבועה.</span></li>
-      <li><span>פתחו את מסך התוספים של הדפדפן. כתבו בשורת הכתובת: <code>chrome://extensions</code> · <code>edge://extensions</code> · <code>brave://extensions</code> · <code>opera://extensions</code> · <code>vivaldi://extensions</code>.</span></li>
-      <li><span>הפעילו "מצב מפתח" ← "טעינת פריט לא ארוז" ← בחרו את התיקייה.</span></li>
-      <li><span>רעננו את מגן זמן – הסטטוס יתחלף ל"מחובר".</span></li></ol>
-    <p class="small muted">כבר מותקנת גרסה קודמת? החליפו את הקבצים בתיקייה בקבצים החדשים ולחצו על סמל הרענון של מגן זמן במסך התוספים.</p>
+    <button class="btn btn-accent" data-act="guideOpen">${ic('info')}הדרכה פשוטה, צעד אחר צעד</button><div class="sp-sm"></div>
     <p class="small" id="ffLine" hidden><b>פיירפוקס (מחשב ואנדרואיד):</b> פתחו את מגן זמן בפיירפוקס ולחצו על <a href="magen-firefox.xpi">התקנת התוסף לפיירפוקס</a>.</p>
     <div class="notice blue small">${ic('info')}<span>באייפון, באייפד ובכרום לאנדרואיד אין תמיכה בתוסף, ולכן שם האפליקציה משמשת לטיימר, צלילים, שעון מעורר ומעקב – בלי חסימה בפועל של אתרים ואפליקציות אחרות.</span></div></div>
   <div class="sp"></div>
@@ -1060,6 +1055,124 @@ function tick() {
   }
   if (ticks % 180 === 0) checkLocation();
 }
+
+/* ---------------- מדריך התקנה בשפה פשוטה ---------------- */
+const Guide = {
+  step: 0,
+  env() {
+    const u = navigator.userAgent, touchMac = /Macintosh/.test(u) && navigator.maxTouchPoints > 1;
+    const mobile = /Android|iPhone|iPad|iPod/.test(u) || touchMac, mac = /Macintosh/.test(u) && !touchMac;
+    const b = /Firefox/.test(u) ? 'firefox' : /Edg\//.test(u) ? 'edge' : /OPR\//.test(u) ? 'opera' : navigator.brave ? 'brave' : /Chrome\//.test(u) ? 'chrome' : 'safari';
+    return { mobile, mac, b };
+  },
+  pics: {
+    zip: () => `<div class="gp"><div class="gp-file"><span>${ic('puzzle')}</span><b dir="ltr">magen-extension</b></div><div class="gp-arrow">${ic('arrowLeft')}</div><div class="gp-file folder"><span></span><b>תיקייה</b></div></div>`,
+    menu: () => `<div class="gp"><div class="gp-menu"><i>פתיחה</i><i class="hit">חילוץ הכל...</i><i>העתקה</i></div></div>`,
+    bar: a => `<div class="gp"><div class="gp-bar" dir="ltr">${ic('globe')}<b>${a}</b></div></div>`,
+    dev: () => `<div class="gp"><div class="gp-row hit"><b>מצב מפתח</b><span class="gp-sw"></span></div></div>`,
+    load: () => `<div class="gp"><span class="gp-btn hit">טעינת פריט...</span><span class="gp-btn">אריזה</span><span class="gp-btn">עדכון</span></div>`
+  },
+  steps() {
+    const { mac, b } = this.env(), addr = (b === 'edge' || b === 'brave' || b === 'opera' ? b : 'chrome') + '://extensions';
+    return [
+      { t: 'מורידים את הקובץ', p: '', h: `<p>לחצו על הכפתור הכתום. קובץ בשם <b dir="ltr">magen-extension</b> יישמר במחשב, בדרך כלל בתיקייה "הורדות".</p>
+          <a class="btn btn-accent btn-lg" href="magen-extension.zip" download>${ic('download')}הורדת הקובץ</a>
+          <p class="g-tip">הקובץ גדול, וההורדה יכולה לקחת דקה או שתיים. חכו שתסתיים לפני שממשיכים.</p>` },
+      { t: 'פותחים את הקובץ לתיקייה', p: mac ? this.pics.zip() : this.pics.menu(), h: mac
+          ? `<ol class="steps"><li><span>פתחו את התיקייה "הורדות".</span></li><li><span>לחצו לחיצה כפולה על הקובץ <b dir="ltr">magen-extension</b>. תיפתח לידו תיקייה באותו שם.</span></li></ol>`
+          : `<ol class="steps"><li><span>פתחו את התיקייה "הורדות" במחשב.</span></li>
+             <li><span>עמדו עם העכבר על הקובץ <b dir="ltr">magen-extension</b> ולחצו על הכפתור <b>הימני</b> של העכבר.</span></li>
+             <li><span>בתפריט שנפתח בחרו <b>"חילוץ הכל"</b> (או "חלץ הכל").</span></li>
+             <li><span>לחצו על הכפתור "חלץ" למטה. תיפתח תיקייה חדשה.</span></li></ol>
+             <p class="g-tip">לחיצה כפולה על הקובץ לא מספיקה. חשוב לבחור "חילוץ הכל".</p>`
+          , w: 'אל תמחקו את התיקייה הזאת ואל תעבירו אותה למקום אחר. התוסף עובד מתוכה.' },
+      { t: 'פותחים את מסך התוספים', p: this.pics.bar(addr), h: `<ol class="steps"><li><span>לחצו כאן כדי להעתיק את הכתובת: <button class="btn btn-sm btn-primary" data-act="guideCopy" data-v="${addr}">העתקת הכתובת</button></span></li>
+          <li><span>בדפדפן, פתחו לשונית חדשה: לחצו על סימן הפלוס <b>+</b> למעלה, ליד הלשוניות.</span></li>
+          <li><span>לחצו על השורה הארוכה למעלה (שם כותבים כתובות של אתרים), ואז לחצו יחד על המקשים <b dir="ltr">${mac ? 'Command + V' : 'Ctrl + V'}</b>.</span></li>
+          <li><span>לחצו על <b>Enter</b>. ייפתח מסך של תוספים.</span></li></ol>` },
+      { t: 'מדליקים את "מצב מפתח"', p: this.pics.dev(), h: `<p>במסך התוספים חפשו מתג קטן בשם <b>"מצב מפתח"</b> (באנגלית: <span dir="ltr">Developer mode</span>). ${b === 'edge' ? 'ב-Edge הוא נמצא בצד המסך.' : 'הוא נמצא למעלה, בפינת המסך.'} לחצו עליו כדי להדליק אותו.</p>
+          <p class="g-tip">השם נשמע מסובך, אבל אין צורך להבין בתכנות. זה רק מאפשר להוסיף תוסף מתוך תיקייה במחשב.</p>`,
+          w: 'כבר מופיע שם "מגן זמן" מפעם קודמת? לחצו בו על "הסרה" ואז המשיכו. ההגדרות שלכם באפליקציה יישמרו, ורק מדידת זמן הגלישה תתחיל מחדש.' },
+      { t: 'מוסיפים את מגן זמן', p: this.pics.load(), h: `<ol class="steps"><li><span>אחרי שהדלקתם את המתג יופיעו כפתורים חדשים. לחצו על <b>"טעינת פריט"</b> (באנגלית: <span dir="ltr">Load unpacked</span>).</span></li>
+          <li><span>ייפתח חלון לבחירת תיקייה. היכנסו ל"הורדות" ולחצו <b>פעם אחת</b> על התיקייה <b dir="ltr">magen-extension</b>.</span></li>
+          <li><span>לחצו למטה על <b>"בחירת תיקייה"</b>.</span></li></ol>
+          <p class="g-tip">הצלחתם? "מגן זמן" יופיע ברשימת התוספים עם ציור של מגן.</p>` },
+      { t: 'בודקים שהכול עובד', p: '', h: `<p>לחצו על הכפתור, ואנחנו נבדוק אם התוסף מחובר.</p><button class="btn btn-accent btn-lg" data-act="guideCheck">${ic('checkCircle')}סיימתי, בדקו אותי</button>
+          <p class="g-tip">אם הדפדפן יציג פעם הודעה על "תוספים במצב מפתח", סגרו אותה ב-X. אל תלחצו על כיבוי.</p>` }
+    ];
+  },
+  frame(icon, title, body, buttons, prog = '') {
+    openModal(`<div class="guide">${prog}<div class="g-head"><span class="tile lg orange">${ic(icon)}</span><h2>${title}</h2></div>${body}<div class="modal-actions">${buttons}</div></div>`);
+    $('.modal-card').scrollTop = 0;
+  },
+  open(update) {
+    const { mobile, b } = this.env(), close = `<button class="btn btn-primary" data-act="guideClose">הבנתי</button>`;
+    if (mobile) return this.frame('device', 'מה אפשר לעשות בטלפון ובטאבלט?', `<p>כאן אפשר להשתמש בטיימר, בצלילים, בשעון המעורר ובמעקב.</p>
+      <p><b>חסימת אתרים וסינון תמונות עובדים רק במחשב.</b> כדי להפעיל אותם, פתחו את מגן זמן במחשב, בדפדפן Chrome או Edge, ותופיע שם הדרכה צעד אחר צעד.</p>`, close);
+    if (b === 'firefox' || b === 'safari') {
+      const other = () => this.frame('info', 'צריך לפתוח בדפדפן אחר', `<p>בדפדפן הזה אי אפשר להוסיף כרגע את החסימה ואת סינון התמונות.</p>
+        <p><b>מה עושים?</b> פתחו את מגן זמן בדפדפן <b>Chrome</b> או <b>Edge</b>. ברוב המחשבים אחד מהם כבר מותקן. תופיע שם הדרכה צעד אחר צעד.</p>`, close);
+      if (b === 'safari') return other();
+      ffReady ||= fetch('magen-firefox.xpi', { method: 'HEAD' }).then(r => r.ok, () => false);
+      return ffReady.then(ok => ok ? this.frame('puzzle', 'מוסיפים את מגן זמן לפיירפוקס', `<ol class="steps"><li><span>לחצו על הכפתור הכתום.</span></li><li><span>בחלון שיופיע למעלה לחצו על "המשך", ואז על "הוספה".</span></li><li><span>חזרו לכאן ולחצו "סיימתי, בדקו אותי".</span></li></ol><a class="btn btn-accent btn-lg" href="magen-firefox.xpi">${ic('download')}הוספה לפיירפוקס</a>`,
+        `<button class="btn btn-primary" data-act="guideCheck">סיימתי, בדקו אותי</button>`) : other());
+    }
+    if (extConnected && extFilter) return this.done();
+    this.step = 0;
+    this.frame(update ? 'zap' : 'shield', update ? 'יש גרסה חדשה של מגן זמן' : 'ברוכים הבאים למגן זמן', `
+      <p>${update ? 'הגרסה החדשה יודעת גם לטשטש תמונות לא צנועות. כדי לקבל אותה צריך להחליף את החלק הקטן שמותקן בדפדפן.' : 'כדי שמגן זמן יוכל לחסום אתרים ולטשטש תמונות, צריך להוסיף לדפדפן חלק קטן שנקרא <b>"תוסף"</b>. בלעדיו יעבדו רק הטיימר, הצלילים והשעון המעורר.'}</p>
+      <ul class="g-list"><li>${ic('checkCircle')}6 שלבים קצרים, בערך 5 דקות</li><li>${ic('checkCircle')}עושים את זה פעם אחת בלבד</li><li>${ic('checkCircle')}לא צריך להבין במחשבים, נלווה אתכם בכל צעד</li></ul>`,
+      `<button class="btn btn-accent btn-lg" data-act="guideStep" data-v="0">בואו נתחיל</button><button class="btn btn-quiet" data-act="guideClose">אחר כך</button>`);
+  },
+  show(i) {
+    const all = this.steps(), s = all[this.step = Math.max(0, Math.min(all.length - 1, i))], last = this.step === all.length - 1;
+    const prog = `<div class="g-prog" aria-label="שלב ${this.step + 1} מתוך ${all.length}">${all.map((_, n) => `<i class="${n <= this.step ? 'on' : ''}"></i>`).join('')}</div><div class="g-count">שלב ${this.step + 1} מתוך ${all.length}</div>`;
+    this.frame(['download', 'save', 'globe', 'sliders', 'puzzle', 'checkCircle'][this.step], s.t, `${s.p}${s.h}${s.w ? `<div class="notice small">${ic('info')}<span>${s.w}</span></div>` : ''}`,
+      `${last ? '' : `<button class="btn btn-primary btn-lg" data-act="guideStep" data-v="${this.step + 1}">עשיתי, הלאה</button>`}<button class="btn btn-quiet" data-act="${this.step ? 'guideStep' : 'guideOpen'}" data-v="${this.step - 1}">חזרה</button>`, prog);
+  },
+  done() {
+    this.frame('checkCircle', 'מצוין, מגן זמן מחובר!', `<p>חסימת אתרים למבוגרים כבר פועלת, ואין צורך לעשות דבר.</p>
+      ${S.settings.imgFilter ? '<p>גם טשטוש התמונות פועל.</p>' : '<p><b>רוצים שגם תמונות של נשים ותמונות לא צנועות יטושטשו?</b> לחצו על הכפתור הכתום. אפשר לשנות את זה תמיד במסך "רשימות".</p>'}
+      <p class="g-tip">בכל אתר התמונות יהיו מטושטשות לרגע, עד שמגן זמן בודק אותן. זה תקין. שום זיהוי אינו מושלם, ולפעמים תהיה טעות.</p>`,
+      `${S.settings.imgFilter ? '' : `<button class="btn btn-accent btn-lg" data-act="guideFilter">כן, לטשטש תמונות</button>`}<button class="btn ${S.settings.imgFilter ? 'btn-primary' : 'btn-quiet'}" data-act="guideClose">סיום</button>`);
+  },
+  failed() {
+    this.frame('info', extConnected ? 'עדיין מותקנת הגרסה הישנה' : 'עוד לא הצלחנו להתחבר', extConnected
+      ? '<p>במסך התוספים לחצו על "הסרה" ליד "מגן זמן", ואז הוסיפו שוב מהתיקייה החדשה.</p>'
+      : `<p>לא נורא, זה קורה. בדקו את הדברים האלה:</p><ol class="steps">
+        <li><span>האם "מגן זמן" מופיע במסך התוספים? אם לא, חזרו לשלב 5.</span></li>
+        <li><span>האם המתג הקטן ליד "מגן זמן" דלוק?</span></li>
+        <li><span>הופיעה הודעת שגיאה כשבחרתם תיקייה? אם רואים בתוך התיקייה עוד תיקייה בשם <b dir="ltr">magen-extension</b>, בחרו את הפנימית.</span></li>
+        <li><span>האם עשיתם "חילוץ הכל"? אם לא, חזרו לשלב 2.</span></li></ol>
+        <p>עדיין לא מצליחים? <a href="tel:+972542135831">התקשרו: <span dir="ltr">054-2135831</span></a> או <a href="https://wa.me/972542135831" target="_blank" rel="noopener">שלחו הודעה בוואטסאפ</a>.</p>`,
+      `<button class="btn btn-primary btn-lg" data-act="guideCheck">בדיקה חוזרת</button><button class="btn" data-act="guideStep" data-v="${extConnected ? 3 : 4}">חזרה לשלב ${extConnected ? 4 : 5}</button><button class="btn btn-quiet" data-act="guideStep" data-v="1">חזרה לשלב 2</button>`);
+  },
+  boot() {
+    let check = false, seen = null;
+    try { check = sessionStorage.getItem('mzGuideCheck'); sessionStorage.removeItem('mzGuideCheck'); seen = localStorage.getItem('mzGuideSeen'); } catch (e) { seen = 'x'; }
+    setTimeout(() => {
+      if (check) return extConnected && extFilter ? this.done() : this.failed();
+      const want = extConnected ? (extFilter ? null : 'update') : 'install';
+      if (!want || seen === want || seen === 'x' || this.env().mobile || S.focus.running || !$('#modal').hidden || !$('#alarmOverlay').hidden) return;
+      try { localStorage.setItem('mzGuideSeen', want); } catch (e) {}
+      this.open(want === 'update');
+    }, 2000);
+  }
+};
+Object.assign(ACT, {
+  guideOpen: () => Guide.open(extConnected && !extFilter),
+  guideStep: el => Guide.show(+el.dataset.v),
+  guideClose: () => closeModal(),
+  guideCheck: () => { try { sessionStorage.setItem('mzGuideCheck', '1'); } catch (e) {} location.reload(); },
+  guideFilter: () => { S.settings.imgFilter = true; save(); render(); closeModal(); toast('טשטוש התמונות הופעל'); },
+  guideCopy: el => {
+    const ok = () => { el.textContent = 'הועתק'; };
+    const old = () => { const t = document.createElement('textarea'); t.value = el.dataset.v; $('#modalBody').append(t); t.select(); document.execCommand('copy'); t.remove(); ok(); };
+    navigator.clipboard ? navigator.clipboard.writeText(el.dataset.v).then(ok, old) : old();
+  }
+});
+$('#extPill').dataset.act = 'guideOpen'; $('#extPill').title = 'הדרכה לחיבור התוסף'; $('#extPill').style.cursor = 'pointer';
+Guide.boot();
 
 /* ---------------- boot ---------------- */
 if (S.focus.running && !S.focus.paused && Date.now() >= S.focus.endsAt) {
