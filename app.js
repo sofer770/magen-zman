@@ -1204,7 +1204,7 @@ function openContact(topic = 'ask') {
     <label class="field">מה תרצו לכתוב? (לא חובה)<textarea id="cText" placeholder="כתבו כאן במילים שלכם"></textarea></label>
     <a class="btn btn-wa btn-lg" id="cSend" target="_blank" rel="noopener" style="width:100%;justify-content:center">${ic('chat')}המשך לוואטסאפ</a>
     <p class="hint" style="margin-top:8px">וואטסאפ ייפתח עם ההודעה מוכנה. היא תישלח רק כשתלחצו שם על "שליחה". להודעה מצורפים סוג הדפדפן וגרסת מגן זמן, כדי שנוכל לעזור.</p>
-    <div class="cphone"><span>מעדיפים לדבר?</span><b>${ADMIN.show}</b><a class="btn btn-sm btn-primary" href="tel:+${ADMIN.wa}">חיוג</a><button class="btn btn-sm" id="cCopy">העתקת המספר</button></div></div>`);
+    <div class="cphone"><span>מעדיפים לדבר?</span><a class="cnum" href="tel:+${ADMIN.wa}">${ADMIN.show}</a><button class="btn btn-sm" id="cCopy">העתקת המספר</button></div></div>`);
   const B = { chrome: 'Chrome', edge: 'Edge', opera: 'Opera', brave: 'Brave', firefox: 'Firefox', safari: 'Safari' };
   const sync = () => {
     const t = TOPICS[document.querySelector('input[name=cTopic]:checked').value], site = $('#cSite').value.trim(), text = $('#cText').value.trim(), e = Guide.env();

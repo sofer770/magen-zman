@@ -342,7 +342,7 @@ code,.kbd{direction:ltr;display:inline-block;background:var(--line-2);border-rad
 .ctopics label{display:flex;gap:9px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer}
 .ctopics label:has(input:checked){border-color:var(--blue-500);background:var(--blue-50);font-weight:500}
 .ctopics input{width:auto}
-.cphone{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line-2)}
-.cphone b{font-size:1.25rem;direction:ltr}
+.cphone{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;margin-top:16px;padding-top:16px;border-top:1px solid var(--line-2)}
+.cphone .cnum{font-size:2.3rem;line-height:1.2;font-weight:700;direction:ltr;color:var(--navy-700);letter-spacing:.01em}
 @media (max-width:860px){.wa-fab{bottom:calc(84px + env(safe-area-inset-bottom));left:14px;padding:13px}.wa-fab span{display:none}.ctopics{grid-template-columns:1fr}}
 @media print{.wa-fab{display:none}}
