@@ -89,7 +89,7 @@ const QUOTES = [
 /* ---------------- state ---------------- */
 function defaults() {
   return {
-    settings: { work: 25, short: 5, long: 15, cycles: 4, autoBreak: true, sound: 'rain', volume: 0.5, blockAdult: true, blockStores: false, imgFilter: false, imgFilterAll: false, notify: true },
+    settings: { work: 25, short: 5, long: 15, cycles: 4, autoBreak: true, sound: 'rain', volume: 0.5, blockAdult: true, blockStores: false, imgFilter: false, imgFilterAll: false, imgVideo: true, imgVideoBlock: false, imgPdf: true, notify: true },
     rules: [],
     lists: { block: ['facebook.com', 'instagram.com', 'tiktok.com', 'youtube.com', 'x.com'], allow: [], nofilter: [] },
     strict: { enabled: false, method: 'pin', pin: '', until: '', textLen: 40 },
@@ -433,7 +433,7 @@ let extConnected = false, extFilter = false;
 function syncExt() {
   const payload = {
     rules: S.rules, lists: S.lists,
-    settings: { blockAdult: true, blockStores: S.settings.blockStores, imgFilter: S.settings.imgFilter, imgFilterAll: S.settings.imgFilterAll },
+    settings: { blockAdult: true, blockStores: S.settings.blockStores, imgFilter: S.settings.imgFilter, imgFilterAll: S.settings.imgFilterAll, imgVideo: S.settings.imgVideo, imgVideoBlock: S.settings.imgVideoBlock, imgPdf: S.settings.imgPdf },
     focus: { active: focusBlocking(), until: S.focus.endsAt },
     focusToday: focusMinutesOn(dayKey()), focusDay: dayKey(),
     locState: S.locState, strict: strictOn(), at: Date.now()
@@ -447,7 +447,8 @@ function updatePill() {
 }
 window.addEventListener('message', e => {
   if (e.source !== window || !e.data || e.data.source !== 'magen-ext') return;
-  const first = !extConnected; extConnected = true; extFilter = !!e.data.filter; updatePill();
+  const first = !extConnected; extConnected = true; extFilter = e.data.filter >= 2; // גרסה 2: כולל סרטונים ו-PDF
+  updatePill();
   if (e.data.web) localStorage.setItem(WEBKEY, JSON.stringify(e.data.web));
   if (first) syncExt();
   if ((['home', 'stats', 'rules', 'settings'].includes(current) || (first && current === 'lists')) && $('#modal').hidden) render();
@@ -772,9 +773,15 @@ views.lists = () => `
     <div class="rule"><span class="tile">${ic('eyeOff')}</span><div class="rbody"><h3>טשטוש תמונות של נשים ותמונות לא צנועות</h3><p class="small muted" style="margin:0">פועל בכל אתר. כל תמונה מטושטשת עד שנבדקה, ורק תמונה תקינה נחשפת. הבדיקה נעשית במחשב שלכם ושום תמונה לא נשלחת החוצה.</p></div>
       <label class="switch"><input type="checkbox" data-chg="protect" data-k="imgFilter" ${S.settings.imgFilter ? 'checked' : ''}><span></span></label></div>
     ${S.settings.imgFilter ? `
-    ${extFilter ? '' : `<div class="notice small" style="margin:12px 0">${ic('info')}<span>${extConnected ? 'מותקנת אצלכם גרסה ישנה, והיא עוד לא יודעת לטשטש תמונות.' : 'הטשטוש עוד לא פועל. קודם צריך לחבר את מגן זמן לדפדפן.'} <a href="#" data-act="guideOpen"><b>לחצו כאן להדרכה פשוטה</b></a></span></div>`}
+    ${extFilter ? '' : `<div class="notice small" style="margin:12px 0">${ic('info')}<span>${extConnected ? 'מותקנת אצלכם גרסה ישנה, ובה אין את כל הסינונים, כמו בדיקת סרטונים וקובצי PDF.' : 'הטשטוש עוד לא פועל. קודם צריך לחבר את מגן זמן לדפדפן.'} <a href="#" data-act="guideOpen"><b>לחצו כאן להדרכה פשוטה</b></a></span></div>`}
     <div class="rule"><span class="tile orange">${ic('lock')}</span><div class="rbody"><h3>לטשטש כל אדם</h3><p class="small muted" style="margin:0">הגנה מחמירה: גם תמונות של גברים יטושטשו. מצמצם טעויות בזיהוי.</p></div>
       <label class="switch"><input type="checkbox" data-chg="protect" data-k="imgFilterAll" ${S.settings.imgFilterAll ? 'checked' : ''}><span></span></label></div>
+    <div class="rule"><span class="tile">${ic('play')}</span><div class="rbody"><h3>לבדוק סרטונים לפני הצפייה</h3><p class="small muted" style="margin:0">לפני שהסרטון נפתח, המחשב בודק תמונות מכל אורכו. חלקים לא מתאימים יטושטשו. ההמתנה היא בדרך כלל כמה שניות, ובמחשב איטי עד חצי דקה.</p></div>
+      <label class="switch"><input type="checkbox" data-chg="protect" data-k="imgVideo" ${S.settings.imgVideo ? 'checked' : ''}><span></span></label></div>
+    ${S.settings.imgVideo ? `<div class="rule"><span class="tile red">${ic('ban')}</span><div class="rbody"><h3>לחסום את כל הסרטון</h3><p class="small muted" style="margin:0">סרטון שנמצאו בו הרבה תמונות לא מתאימות לא ייפתח בכלל.</p></div>
+      <label class="switch"><input type="checkbox" data-chg="protect" data-k="imgVideoBlock" ${S.settings.imgVideoBlock ? 'checked' : ''}><span></span></label></div>` : ''}
+    <div class="rule"><span class="tile orange">${ic('save')}</span><div class="rbody"><h3>סינון קובצי PDF</h3><p class="small muted" style="margin:0">קובץ PDF שנפתח בדפדפן יוצג אחרי שהתמונות בו נבדקו. קובץ שכבר שמור במחשב פותחים בלחיצה על הסמל של מגן זמן בדפדפן, ליד שורת הכתובת.</p></div>
+      <label class="switch"><input type="checkbox" data-chg="protect" data-k="imgPdf" ${S.settings.imgPdf ? 'checked' : ''}><span></span></label></div>
     <h3 style="margin:16px 0 8px">אתרים ללא סינון</h3>
     <div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><input type="text" class="ltr" id="add-nofilter" placeholder="example.com" data-enter="nofilter"><button class="btn" data-act="listAdd" data-l="nofilter">${ic('plus')}הוספה</button></div>
     ${S.lists.nofilter.length ? `<div class="chips">${S.lists.nofilter.map(x => `<span class="chip">${esc(x)}<button data-act="listDel" data-l="nofilter" data-v="${esc(x)}" title="הסרה">${ic('x')}</button></span>`).join('')}</div>` : ''}` : ''}
@@ -1023,7 +1030,7 @@ const CHG = {
   },
   protect: async el => {
     if (!el.checked && !(await guard('כיבוי הגנה'))) { el.checked = true; return; }
-    S.settings[el.dataset.k] = el.checked; save(); if (el.dataset.k === 'imgFilter') render();
+    S.settings[el.dataset.k] = el.checked; save(); if (el.dataset.k === 'imgFilter' || el.dataset.k === 'imgVideo') render();
   },
   sMethod: el => { S.strict.method = el.value; save(); render(); },
   alarmOn: el => { S.alarm.enabled = el.checked; Sound.ensure(); save(); render(); if (el.checked) toast('השעון הופעל – השאירו את האפליקציה פתוחה'); },
@@ -1120,7 +1127,7 @@ const Guide = {
     if (extConnected && extFilter) return this.done();
     this.step = 0;
     this.frame(update ? 'zap' : 'shield', update ? 'יש גרסה חדשה של מגן זמן' : 'ברוכים הבאים למגן זמן', `
-      <p>${update ? 'הגרסה החדשה יודעת גם לטשטש תמונות לא צנועות. כדי לקבל אותה צריך להחליף את החלק הקטן שמותקן בדפדפן.' : 'כדי שמגן זמן יוכל לחסום אתרים ולטשטש תמונות, צריך להוסיף לדפדפן חלק קטן שנקרא <b>"תוסף"</b>. בלעדיו יעבדו רק הטיימר, הצלילים והשעון המעורר.'}</p>
+      <p>${update ? 'הגרסה החדשה מסננת תמונות, סרטונים וקובצי PDF. כדי לקבל אותה צריך להחליף את החלק הקטן שמותקן בדפדפן.' : 'כדי שמגן זמן יוכל לחסום אתרים ולטשטש תמונות, צריך להוסיף לדפדפן חלק קטן שנקרא <b>"תוסף"</b>. בלעדיו יעבדו רק הטיימר, הצלילים והשעון המעורר.'}</p>
       <ul class="g-list"><li>${ic('checkCircle')}6 שלבים קצרים, בערך 5 דקות</li><li>${ic('checkCircle')}עושים את זה פעם אחת בלבד</li><li>${ic('checkCircle')}לא צריך להבין במחשבים, נלווה אתכם בכל צעד</li></ul>`,
       `<button class="btn btn-accent btn-lg" data-act="guideStep" data-v="0">בואו נתחיל</button><button class="btn btn-quiet" data-act="guideClose">אחר כך</button>`);
   },
@@ -1152,10 +1159,10 @@ const Guide = {
     try { check = sessionStorage.getItem('mzGuideCheck'); sessionStorage.removeItem('mzGuideCheck'); seen = localStorage.getItem('mzGuideSeen'); } catch (e) { seen = 'x'; }
     setTimeout(() => {
       if (check) return extConnected && extFilter ? this.done() : this.failed();
-      const want = extConnected ? (extFilter ? null : 'update') : 'install';
+      const want = extConnected ? (extFilter ? null : 'update2') : 'install';
       if (!want || seen === want || seen === 'x' || this.env().mobile || S.focus.running || !$('#modal').hidden || !$('#alarmOverlay').hidden) return;
       try { localStorage.setItem('mzGuideSeen', want); } catch (e) {}
-      this.open(want === 'update');
+      this.open(want === 'update2');
     }, 2000);
   }
 };
