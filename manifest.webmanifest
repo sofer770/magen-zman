@@ -4,7 +4,7 @@
   "description": "טיימר פוקוס, חסימת אתרים, מצב קפדני, שעון מעורר וצלילי ריכוז",
   "lang": "he",
   "dir": "rtl",
-  "id": "./",
+  "id": "/magen-zman/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
